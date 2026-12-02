@@ -284,7 +284,7 @@ export class Satchel {
     const vw = (vv && vv.width) || innerWidth || document.documentElement.clientWidth, vh = (vv && vv.height) || innerHeight || document.documentElement.clientHeight;
     const root = this.$('#satchel');
     root.style.height = vh + 'px'; root.style.top = (vv ? vv.offsetTop : 0) + 'px';
-    let k = Math.max(0.75, Math.min(2, Math.floor(Math.min((vw - 16) / PANEL_W, (vh - 16) / PANEL_H) * 4) / 4));
+    let k = Math.max(0.75, Math.min(2, Math.floor(Math.min((vw - 16) / PANEL_W, (vh - 16) / (PANEL_H + 24)) * 4) / 4));      // (+24: the Close under the panel)
     // a phone on its side is too short for the whole satchel at a size a thumb can use: there it keeps its size
     // and the screen scrolls down it instead
     const tall = this.coarse && k < 1.25 && (vw - 16) / PANEL_W >= 1.25;

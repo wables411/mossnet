@@ -219,44 +219,64 @@ export class Finds {
     this.seen.add(id);
     if (!this.ever[id]) { this.ever[id] = level || 1; try { localStorage.setItem('moss-maze-finds-v1', JSON.stringify(this.ever)); } catch { /* storage blocked */ } }
     const toast = this.$('#find');
+    this.head(toast, 'found', '', false);
     toast.querySelector('.find-title').textContent = F.title;
     toast.querySelector('.find-sub').textContent = `${placeName.toLowerCase()} · maze ${level}`; toast.querySelector('.find-sub').style.color = '';
     this.note(toast, F);
     this.draw(toast.querySelector('canvas'), id);
-    toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show');
+    this.up(toast);
     return true;
   }
   // any card at all: { title, sub, note, latin, color, draw(ctx, w, h) } (the Bug Book's pages)
   card(o) {
     const toast = this.$('#find');
+    this.head(toast, o.kicker || '', o.color || '', !!o.dark);
     toast.querySelector('.find-title').textContent = o.title || '';
-    const sub = toast.querySelector('.find-sub'); sub.textContent = o.sub || ''; sub.style.color = o.color || '';
+    const sub = toast.querySelector('.find-sub'); sub.textContent = o.sub || ''; sub.style.color = '';
     this.note(toast, { note: o.note || '' });
     if (o.latin) { const e = document.createElement('em'); e.textContent = o.latin; const n = toast.querySelector('.find-note'); if (n.textContent) n.appendChild(document.createElement('br')); n.appendChild(e); }
     const canvas = toast.querySelector('canvas'), w = 220, h = o.h || 160, dpr = Math.min(2, devicePixelRatio || 1);
     canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
     const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     if (o.draw) o.draw(ctx, w, h);
-    toast.style.animationDuration = '7s';
-    toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show');
+    toast.style.animationDuration = '';
+    this.up(toast, 8 + (o.note || '').length / 25);
   }
   // hold a found one's drawing up again (the satchel's Finds tab)
   show(id, sub = '') {
     const F = findOf(id); if (!F) return;
     const toast = this.$('#find');
+    this.head(toast, 'found', '', false);
     toast.querySelector('.find-title').textContent = F.title;
     toast.querySelector('.find-sub').textContent = sub; toast.querySelector('.find-sub').style.color = '';
     this.note(toast, F);
     this.draw(toast.querySelector('canvas'), id);
-    toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show');
+    this.up(toast);
   }
   // what is written under the drawing; a long one gets a wide card and stays up long enough to read
   note(toast, F) {
     const text = F.note || '';
     toast.querySelector('.find-note').textContent = text;
     toast.classList.toggle('long', text.length > 320);
-    toast.style.animationDuration = Math.min(50, 6 + text.length / 20).toFixed(1) + 's';
+    toast.dataset.secs = Math.min(60, 8 + text.length / 18).toFixed(1);
   }
+  // the line over the picture (orange, or the bug's rarity colour), and whether the picture sits on paper or in a dark frame
+  head(toast, kicker, color, dark) {
+    const k = toast.querySelector('.find-kicker'); k.textContent = kicker; k.style.color = color || '';
+    toast.classList.toggle('dark', dark);
+    if (!this.wired) {
+      this.wired = true;
+      const put = () => this.hide();
+      toast.querySelector('.find-x').addEventListener('click', e => { e.stopPropagation(); put(); });
+      addEventListener('keydown', e => { if (e.code === 'Escape' && toast.classList.contains('show') && !document.pointerLockElement) put(); });
+    }
+  }
+  // hold it up: until it is closed, or for long enough to read it (the time stops while the pointer is on it)
+  up(toast, secs) {
+    toast.style.animationDuration = `${(secs || +toast.dataset.secs || 8).toFixed(1)}s, 0.18s`;
+    toast.classList.remove('gone', 'show'); void toast.offsetWidth; toast.classList.add('show');
+  }
+  hide() { const t = this.$('#find'); t.classList.remove('show'); t.classList.add('gone'); }
   draw(canvas, id) {
     const w = 220, h = 160, dpr = Math.min(2, devicePixelRatio || 1);
     canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.width = w + 'px'; canvas.style.height = h + 'px';

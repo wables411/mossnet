@@ -133,20 +133,34 @@ body.nohud #hud > *, body.nohud #toast, body.nohud #reticle, body.nohud #stick, 
 @media (pointer: coarse) { .touch-only { display: block; } .keys { display: none; } }
 
 /* the find: a pencil drawing held up for a moment */
-#find { position: fixed; right: max(22px, env(safe-area-inset-right)); bottom: max(60px, env(safe-area-inset-bottom)); width: 236px; padding: 8px 8px 10px; background: #ece7d8; color: #2b2b30; border-radius: 2px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); text-align: left; opacity: 0; transform: translateY(16px) rotate(1.5deg); pointer-events: none; }
-#find canvas { display: block; width: 220px; height: 160px; }
-#find .find-title { font-style: italic; font-size: 16px; margin: 6px 0 2px; }
-#find .find-sub { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #7a766c; }
-#find .find-note { font-size: 12.5px; line-height: 1.4; margin-top: 6px; color: #3a3a40; }
+/* --- the card held up for a find, a bug, a picture: a panel of the satchel's own (stone-brown, a dark edge with a lit
+   line inside, Monocraft with its hard shadow), the drawing on a slip of paper sunk into it, an x to put it away */
+#find { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(60px, env(safe-area-inset-bottom)); width: 252px; padding: 6px 8px 10px; z-index: 4;
+  background: #4a3e32; color: #e8dcc0; border: 2px solid #15110d; border-radius: 0; box-shadow: inset 2px 2px 0 #6b5b49, inset -2px -2px 0 #2a221b, 4px 4px 0 rgba(0, 0, 0, 0.45);
+  font-family: "Monocraft", monospace; text-shadow: 1px 1px 0 #000; text-align: left; -webkit-font-smoothing: none;
+  opacity: 0; visibility: hidden; transform: translateX(24px); pointer-events: none; }
+#find.show { animation: findpage 6s steps(1, end) forwards, findslide 0.18s steps(3, end); visibility: visible; pointer-events: auto; }
+#find.show:hover { animation-play-state: paused; }
+#find.gone { animation: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+@keyframes findpage { 0% { opacity: 1; transform: none; } 97% { opacity: 1; transform: none; visibility: visible; } 100% { opacity: 0; transform: none; visibility: hidden; } }
+@keyframes findslide { from { transform: translateX(24px); } to { transform: none; } }
+#find .find-head { display: flex; align-items: center; gap: 6px; min-height: 20px; margin: 0 -2px 6px 0; }
+#find .find-kicker { flex: 1; font-size: 12px; line-height: 14px; color: #ff981f; text-transform: lowercase; letter-spacing: 0.02em; }
+#find .find-x { flex: none; width: 24px; height: 22px; padding: 0; margin: 0; border: 2px solid #15110d; border-radius: 0; background: #5a4c3d; color: #e8dcc0; font: inherit; font-size: 16px; line-height: 16px; text-shadow: 1px 1px 0 #000; cursor: pointer; box-shadow: inset 2px 2px 0 #7d6c58, inset -2px -2px 0 #2a221b; transition: none; }
+#find .find-x:hover:not(:disabled) { background: #6e5c48; color: #fff; transform: none; }
+#find .find-pic { position: relative; padding: 4px; background: #e9e2cf; border: 2px solid #221c16; box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.12); }
+#find.dark .find-pic { background: #3b3127; box-shadow: inset 2px 2px 0 #2e261f, inset -2px -2px 0 #54483a; }
+#find canvas { display: block; width: 220px; height: 160px; margin: 0 auto; }
+#find .find-title { font-size: 14px; line-height: 17px; margin: 8px 0 2px; color: #fff; }
+#find .find-sub { font-size: 11px; line-height: 14px; color: #c9bd9f; }
+#find .find-note { font-size: 11px; line-height: 15px; margin-top: 7px; padding-top: 6px; border-top: 2px solid #2a221b; box-shadow: 0 -1px 0 #5a4c3d; color: #e8dcc0; }
 #find .find-note:empty { display: none; }
-#find .find-note em { color: #6a665c; }
-#find.long { width: min(92vw, 720px); max-height: calc(100vh - 24px); overflow: hidden; }
-#find.long canvas { float: left; margin: 0 12px 4px 0; }
+#find .find-note em { font-style: normal; color: #9c8f78; }
+#find.long { width: min(94vw, 680px); max-height: calc(100vh - 24px); overflow-y: auto; }
+#find.long .find-pic { float: left; margin: 0 12px 6px 0; }
 #find.long::after { content: ''; display: block; clear: both; }
-@media (max-width: 560px) { #find.long canvas { float: none; margin: 0; } #find.long .find-note { font-size: 12px; } }
-@media (max-height: 430px) { #find.long { bottom: 12px; } #find.long .find-note { font-size: 11.5px; line-height: 1.3; } }
-#find.show { animation: findpage 6s ease-out forwards; }
-@keyframes findpage { 0% { opacity: 0; transform: translateY(16px) rotate(1.5deg); } 8% { opacity: 1; transform: translateY(0) rotate(-0.5deg); } 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 560px) { #find.long .find-pic { float: none; margin: 0 0 4px; } }
+@media (max-height: 430px) { #find.long { bottom: 12px; } }
 body[data-mode="leaving"] #hud { display: none; }
 
 /* the journal: a Book and Quill. 1 book pixel = var(--s) css pixels; the book is 146 x 180 */
@@ -218,14 +232,14 @@ button.mc.active { background: #8a8a8a; color: #ffffa0; }
 #bag-btn canvas { width: 28px; height: 28px; image-rendering: pixelated; image-rendering: crisp-edges; }
 
 /* the satchel: the old inventory panel. 1 panel pixel = var(--k) css pixels; the panel is 184 x 360 */
-#satchel { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); --k: 1.5; z-index: 5; }
+#satchel { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); --k: 1.5; z-index: 5; }
 body.satchel #satchel { display: flex; }
 body.satchel #paused, body.satchel #landing, body.satchel #hud, body.satchel #touchui { display: none !important; }
 #sat { position: relative; width: calc(184px * var(--k)); height: calc(360px * var(--k)); font-family: "Monocraft", monospace; font-size: calc(8px * var(--k)); line-height: calc(8px * var(--k)); -webkit-font-smoothing: none; text-rendering: optimizeSpeed; font-kerning: none; user-select: none; -webkit-user-select: none; }
 #sat > canvas.art { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
 #sat-title { position: absolute; left: calc(9px * var(--k)); top: calc(39px * var(--k)); color: #ff981f; text-shadow: calc(1px * var(--k)) calc(1px * var(--k)) 0 #000; }
 #sat-count { color: #c9bd9f; margin-left: calc(4px * var(--k)); }
-#sat-close { position: absolute; right: calc(7px * var(--k)); top: calc(37px * var(--k)); width: calc(12px * var(--k)); height: calc(12px * var(--k)); padding: 0; border: calc(1px * var(--k)) solid #15110d; border-radius: 0; background: #5a4c3d; color: #e8dcc0; font: inherit; line-height: calc(10px * var(--k)); letter-spacing: 0; text-transform: none; transition: none; box-shadow: inset calc(1px * var(--k)) calc(1px * var(--k)) 0 #7d6c58, inset calc(-1px * var(--k)) calc(-1px * var(--k)) 0 #2a221b; }
+#sat-close { position: absolute; right: calc(6px * var(--k)); top: calc(36px * var(--k)); width: calc(14px * var(--k)); height: calc(13px * var(--k)); cursor: pointer; padding: 0; border: calc(1px * var(--k)) solid #15110d; border-radius: 0; background: #5a4c3d; color: #e8dcc0; font: inherit; line-height: calc(10px * var(--k)); letter-spacing: 0; text-transform: none; transition: none; box-shadow: inset calc(1px * var(--k)) calc(1px * var(--k)) 0 #7d6c58, inset calc(-1px * var(--k)) calc(-1px * var(--k)) 0 #2a221b; }
 #sat-close:hover:not(:disabled) { background: #6e5c48; transform: none; }
 #sat-slots { position: absolute; inset: 0; transform: scale(var(--k)); transform-origin: 0 0; width: 184px; height: 360px; }
 #sat .slot { position: absolute; width: 40px; height: 40px; padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; cursor: default; transition: none; }
@@ -304,7 +318,7 @@ body.satchel #paused, body.satchel #landing, body.satchel #hud, body.satchel #to
   #sat .menu button { padding: 6px 6px; }
   #sat-close::after { content: ''; position: absolute; inset: -10px; }
 }
-#satchel.tall { align-items: flex-start; overflow-y: auto; padding: 8px 0; box-sizing: border-box; -webkit-overflow-scrolling: touch; }
+#satchel.tall { justify-content: flex-start; overflow-y: auto; padding: 8px 0; box-sizing: border-box; -webkit-overflow-scrolling: touch; }
 #satchel.tall #sat { flex: none; margin-bottom: 8px; }
 @media (pointer: coarse) and (orientation: landscape) {
   #look-hint { top: calc(max(18px, env(safe-area-inset-top)) + 44px); }
@@ -323,3 +337,26 @@ body.satchel #paused, body.satchel #landing, body.satchel #hud, body.satchel #to
 #shutter { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 40; }
 #shutter.go { animation: shutter 0.22s ease-out; }
 @keyframes shutter { 0% { opacity: 0; } 18% { opacity: 0.55; } 100% { opacity: 0; } }
+
+/* closing, everywhere: a plain Close under the satchel, an x on the journal, an x on the LCD screens' bars */
+#sat-done { flex: none; margin-top: calc(4px * var(--k)); width: calc(184px * var(--k)); height: calc(18px * var(--k)); padding: 0; border: calc(1px * var(--k)) solid #15110d; border-radius: 0; background: #5a4c3d; color: #e8dcc0;
+  font-family: "Monocraft", monospace; font-size: calc(8px * var(--k)); line-height: calc(8px * var(--k)); letter-spacing: 0; text-transform: none; text-shadow: calc(1px * var(--k)) calc(1px * var(--k)) 0 #000; -webkit-font-smoothing: none; transition: none; cursor: pointer;
+  box-shadow: inset calc(1px * var(--k)) calc(1px * var(--k)) 0 #7d6c58, inset calc(-1px * var(--k)) calc(-1px * var(--k)) 0 #2a221b; }
+#sat-done:hover:not(:disabled) { background: #6e5c48; color: #fff; transform: none; }
+#satchel.tall #sat-done { margin-bottom: 12px; }
+#bq-x { position: absolute; right: calc(-6px * var(--s)); top: calc(-6px * var(--s)); z-index: 3; width: calc(14px * var(--s)); height: calc(14px * var(--s)); padding: 0; border: calc(1px * var(--s)) solid #000; border-radius: 0; background: #6f6f6f; color: #fff;
+  font: inherit; font-size: calc(9px * var(--s)); line-height: calc(9px * var(--s)); text-shadow: calc(1px * var(--s)) calc(1px * var(--s)) 0 #3f3f3f; transition: none; cursor: pointer;
+  box-shadow: inset calc(1px * var(--s)) calc(1px * var(--s)) 0 #aaa, inset calc(-1px * var(--s)) calc(-1px * var(--s)) 0 #555; }
+#bq-x:hover:not(:disabled) { background: #7d8bc7; color: #ffffa0; transform: none; }
+.lcd-bar { display: flex; align-items: center; }
+.lcd-x { margin: -6px 2px -6px auto; width: 30px; height: 26px; padding: 0; border: 2px solid #3d5a36; border-radius: 0; background: transparent; color: #c9d3a2; font-family: inherit; font-size: 22px; line-height: 18px; letter-spacing: 0; cursor: pointer; transition: none; }
+.lcd-x:hover:not(:disabled) { background: #c9d3a2; color: #101410; transform: none; }
+/* the satchel's button: on a phone among the others at the top; on a desk in the corner with its key. Never hidden,
+   not even on a clean screen: it is the way to everything carried */
+#bag-btn .key { display: none; }
+@media (pointer: fine) {
+  #bag-btn { display: flex; align-items: center; gap: 6px; top: auto; bottom: max(16px, env(safe-area-inset-bottom)); left: max(16px, env(safe-area-inset-left)); transform: none; width: auto; height: 38px; padding: 4px 8px 4px 6px; }
+  #bag-btn .key { display: block; font-family: "Monocraft", monospace; font-size: 12px; line-height: 12px; padding: 2px 5px; border: 1px solid rgba(255, 255, 255, 0.35); color: #fff; }
+}
+body.nohud #hud > #bag-btn { display: flex !important; opacity: 0.4; }
+@media (pointer: coarse) { body.nohud #hud > #bag-btn { display: block !important; } }

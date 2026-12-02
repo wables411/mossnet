@@ -9,7 +9,7 @@
 <link rel="preload" href="fonts/Monocraft.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/FreckleFace-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IMFellEnglish-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=a23a545d">
+<link rel="stylesheet" href="styles.css?v=3c182698">
 </head>
 <body data-mode="loading">
 <canvas id="view"></canvas>
@@ -29,6 +29,7 @@
         <button id="enter" class="row" disabled>play</button>
         <button id="gallery-open" class="row" disabled>gallery</button>
         <button id="gallery-moss" class="row sub">moss nfts in the gallery &middot; off</button>
+        <button id="satchel-open-landing" class="row">satchel</button>
         <button id="notes-open" class="row">dev notes &middot; report a bug</button>
       </div>
       <p class="lcd-keys"><span>W A S D</span> walk &middot; mouse looks &middot; <span>shift</span> hurry &middot; <span>H</span> hides the display &middot; <span>M</span> mutes &middot; best with headphones<br>on a phone: left thumb walks, right thumb looks</p>
@@ -40,7 +41,7 @@
 
 <div id="paused" class="overlay">
   <div class="lcd">
-    <div class="lcd-bar"><i></i>LOST IN THE MOSS</div>
+    <div class="lcd-bar"><i></i>LOST IN THE MOSS<button type="button" class="lcd-x" id="paused-x" aria-label="close">&times;</button></div>
     <div class="lcd-screen">
       <div class="lcd-body">
       <h1>paused</h1>
@@ -60,7 +61,7 @@
 
 <div id="settings" class="overlay">
   <div class="lcd">
-    <div class="lcd-bar"><i></i>SETTINGS</div>
+    <div class="lcd-bar"><i></i>SETTINGS<button type="button" class="lcd-x" id="settings-x" aria-label="close">&times;</button></div>
     <div class="lcd-screen">
       <div class="lcd-body">
       <h1>settings</h1>
@@ -124,6 +125,7 @@
 <div id="book" class="overlay">
   <div id="bq" data-kind="quill">
     <div class="bq-book">
+      <button id="bq-x" type="button" aria-label="close the journal">&times;</button>
       <canvas id="bq-book-art" class="art" aria-hidden="true"></canvas>
       <div id="bq-pageno"></div>
       <div id="bq-text"></div>
@@ -161,10 +163,12 @@ to write</div>
     <div id="sat-slots"></div>
     <div id="sat-name"></div>
   </div>
+  <button id="sat-done" type="button">Close</button>
 </div>
 
 <div id="find">
-  <canvas width="220" height="160"></canvas>
+  <div class="find-head"><span class="find-kicker"></span><button type="button" class="find-x" aria-label="close">&times;</button></div>
+  <div class="find-pic"><canvas width="220" height="160"></canvas></div>
   <div class="find-title"></div>
   <div class="find-sub"></div>
   <div class="find-note"></div>
@@ -188,7 +192,7 @@ to write</div>
   <div class="hint" id="hud-hint">find the way out</div>
   <button id="pause" class="touch-only" aria-label="pause">II</button>
   <button id="book-btn" class="touch-only hasbook-only" aria-label="journal"><canvas id="book-btn-art"></canvas></button>
-  <button id="bag-btn" class="touch-only" aria-label="satchel"><canvas id="bag-btn-art"></canvas></button>
+  <button id="bag-btn" class="touch-only" aria-label="satchel"><canvas id="bag-btn-art"></canvas><span class="key">I</span></button>
   <!-- on a phone: what the keys do on a desk, in a row under the clock -->
   <div id="acts">
     <button id="act-torch" type="button">torch</button>
@@ -204,6 +208,6 @@ to write</div>
   <button id="mute" class="tiny">sound on</button>
 </div>
 
-<script type="module" src="src/main.js?v=5d2fdc80"></script>
+<script type="module" src="src/main.js?v=c566ec98"></script>
 </body>
 </html>

@@ -1,31 +1,31 @@
 // Lost in the Moss (the 3D moss maze): boot, the level flow, the landing page and the HUD.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { generateMaze, mulberry32, difficulty } from './maze.js?v=5d2fdc80';
-import { Player, EYE } from './player.js?v=5d2fdc80';
-import { Canopy, Body } from './shadow.js?v=5d2fdc80';
-import { World } from './world.js?v=5d2fdc80';
-import { makeSky } from './sky.js?v=5d2fdc80';
-import { Post } from './post.js?v=5d2fdc80';
-import { Particles } from './particles.js?v=5d2fdc80';
-import { Ambience } from './audio.js?v=5d2fdc80';
-import { records, fmtTime } from './score.js?v=5d2fdc80';
-import { Textures, makeStrandTexture } from './materials.js?v=5d2fdc80';
-import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=5d2fdc80';
-import { wind } from './wind.js?v=5d2fdc80';
-import { Shoots } from './shoots.js?v=5d2fdc80';
-import { Governor } from './governor.js?v=5d2fdc80';
-import { Models } from './models.js?v=5d2fdc80';
-import { updateWhimsy } from './whimsy.js?v=5d2fdc80';
-import { Book, drawBookIcon } from './book.js?v=5d2fdc80';
-import { Finds, FINDS, FIND_ORDER } from './finds.js?v=5d2fdc80';
-import { Satchel } from './satchel.js?v=5d2fdc80';
-import { Flashlight, TORCH_ANGLE } from './torch.js?v=5d2fdc80';
-import { Hands, POSES, HOLD, LIGHT, MOTION } from './hands.js?v=5d2fdc80';
-import { Handheld, remiliaToken } from './handheld.js?v=5d2fdc80';
+import { generateMaze, mulberry32, difficulty } from './maze.js?v=c566ec98';
+import { Player, EYE } from './player.js?v=c566ec98';
+import { Canopy, Body } from './shadow.js?v=c566ec98';
+import { World } from './world.js?v=c566ec98';
+import { makeSky } from './sky.js?v=c566ec98';
+import { Post } from './post.js?v=c566ec98';
+import { Particles } from './particles.js?v=c566ec98';
+import { Ambience } from './audio.js?v=c566ec98';
+import { records, fmtTime } from './score.js?v=c566ec98';
+import { Textures, makeStrandTexture } from './materials.js?v=c566ec98';
+import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=c566ec98';
+import { wind } from './wind.js?v=c566ec98';
+import { Shoots } from './shoots.js?v=c566ec98';
+import { Governor } from './governor.js?v=c566ec98';
+import { Models } from './models.js?v=c566ec98';
+import { updateWhimsy } from './whimsy.js?v=c566ec98';
+import { Book, drawBookIcon } from './book.js?v=c566ec98';
+import { Finds, FINDS, FIND_ORDER } from './finds.js?v=c566ec98';
+import { Satchel } from './satchel.js?v=c566ec98';
+import { Flashlight, TORCH_ANGLE } from './torch.js?v=c566ec98';
+import { Hands, POSES, HOLD, LIGHT, MOTION } from './hands.js?v=c566ec98';
+import { Handheld, remiliaToken } from './handheld.js?v=c566ec98';
 import { mountReport } from '../report.js?v=4934f950';
-import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=5d2fdc80';
-import { Cloud } from './cloud.js?v=5d2fdc80';
-import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=5d2fdc80';
+import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=c566ec98';
+import { Cloud } from './cloud.js?v=c566ec98';
+import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=c566ec98';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -269,6 +269,11 @@ function openSatchel(from) {
 }
 $('#satchel-open-paused').addEventListener('click', () => openSatchel('paused'));
 $('#bag-btn').addEventListener('click', () => openSatchel('playing'));
+$('#satchel-open-landing').addEventListener('click', () => openSatchel('landing'));
+$('#sat-done').addEventListener('click', () => satchel.close());
+$('#bq-x').addEventListener('click', () => book.close());
+$('#paused-x').addEventListener('click', () => $('#resume').click());
+$('#settings-x').addEventListener('click', () => setMode('paused'));
 function toggleTorch() { if (!torch.on && hands.knife.out) toggleRazor(); if (!torch.usable) { toast(torch.owned ? 'too bright for the torch' : 'no torch'); return; } torch.toggle(); state.torchOn = torch.on; ambience.torchClick(torch.on); toast(torch.on ? 'torch on' : 'torch off'); }
 // the razor: R draws it and puts it away; a click cuts, the right button is the heavy cut, G looks it over. It is
 // the right hand's, as the torch is, so the one puts the other away.
@@ -466,7 +471,7 @@ function showBug(id, sub) {
   // her portrait beside it, where the wiki has one: she stands at the left, the beetle at her feet to the right
   const gsrc = beetleGirl(id), girl = gsrc ? (girlImgs[id] || (girlImgs[id] = Object.assign(new Image(), { src: gsrc }))) : null;
   finds.card({
-    title: sp.name, sub: sub || `${R.name} · bug book ${beetles.book.count()}/${beetles.book.total()}`, note: sp.desc, latin: sp.latin, color: R.color, h: girl ? 212 : 160,
+    kicker: `${R.name.toLowerCase()} · bug`, title: sp.name, sub: sub || `bug book ${beetles.book.count()}/${beetles.book.total()}`, note: sp.desc, latin: sp.latin, color: R.color, dark: !girl, h: girl ? 212 : 160,
     draw: (ctx, w, h) => {
       const ok = im => im && im.complete && im.naturalWidth;
       const put = () => {
@@ -674,7 +679,7 @@ const gallery = new Gallery({ scene, renderer, high: quality.high });
 const GALLERY_PLACES = ['yakushima', 'aokigahara', 'williamson', 'wistmans', 'puzzlewood'];      // the places with walls a picture can hang on
 function showPicture(f) {
   finds.card({
-    title: f.label, sub: f.item.moss ? 'moss' : 'remilia', note: f.failed ? 'its picture could not be fetched from where it is kept.' : '', color: '',
+    kicker: f.item.moss ? 'moss' : 'remilia', dark: true, title: f.label, sub: 'in your gallery', note: f.failed ? 'its picture could not be fetched from where it is kept.' : '', color: '',
     draw: (ctx, w, h) => { if (!f.thumb) return; const k = Math.min(w / f.thumb.width, h / f.thumb.height), dw = f.thumb.width * k, dh = f.thumb.height * k; ctx.drawImage(f.thumb, (w - dw) / 2, (h - dh) / 2, dw, dh); },
   });
 }

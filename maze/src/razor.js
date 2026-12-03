@@ -163,6 +163,8 @@ const ease = { lin: x => x, io: x => x * x * (3 - 2 * x), in: x => x * x, out: x
 const mix = (a, b, k) => a + (b - a) * k;
 const mixv = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
+// how long a move asked for too soon is kept (seconds)
+const WAIT = 0.3;
 export class Razor {
   constructor() {
     this.state = 'away';          // away | draw | ready | holster | slash | backslash | heavy | inspect
@@ -172,6 +174,9 @@ export class Razor {
     this.idle = 0; this.due = 7; this.fidgets = true;          // left alone in the hand it is played with now and then
     this.onEvent = null;          // (name) => a sound, or 'hit' when a swing lands
     this.next = null; this.fired = 0; this.lastSlash = 0;
+    // stop: seconds the move stands still for (a cut that has met something: set by whoever knows it has).
+    // want: a move asked for a moment too soon, kept and done as soon as it can be (WAIT seconds at most)
+    this.stop = 0; this.want = null;
   }
   get busy() { return this.state !== 'ready' && this.state !== 'away'; }
   play(name) { this.state = name; this.t = 0; this.fired = 0; this.idle = 0; }
@@ -179,10 +184,17 @@ export class Razor {
   set(on) {
     if (on === this.out) return;
     this.out = on;
-    if (on) this.play('draw'); else if (this.state === 'ready') this.play('holster'); else this.next = 'holster';
+    // (drawn again before it was away: the putting-away that was waiting its turn is forgotten, or it would be put
+    // away at the end of the draw and left "out" in no hand)
+    if (on) { this.next = null; this.play('draw'); } else if (this.state === 'ready') this.play('holster'); else this.next = 'holster';
   }
   // what the hand asks for: 'slash' (the quick cut; a second straight after comes back the other way), 'heavy', 'inspect'
   ask(what) {
+    if (this.tryAsk(what)) { this.want = null; return true; }
+    if (this.out && what !== 'fidget') this.want = { what, t: WAIT };
+    return false;
+  }
+  tryAsk(what) {
     if (!this.out || this.state === 'draw' || this.state === 'holster') return false;
     if (what === 'slash') {
       const m = MOVES[this.state];
@@ -206,6 +218,10 @@ export class Razor {
   }
   update(dt) {
     let s;
+    if (this.want) { if ((this.want.t -= dt) <= 0 || !this.out) this.want = null; else if (this.tryAsk(this.want.what)) this.want = null; }
+    if (this.stop > 0) { this.stop -= dt; dt = 0; }
+    // whatever the keys did, it cannot rest in a state it should not be in: out but away is drawn, away but ready is put away
+    if (this.state === 'away' && this.out) this.play('draw'); else if (this.state === 'ready' && !this.out && !this.next) this.next = 'holster';
     if (this.state === 'away') s = { ...AWAY };
     else if (this.state === 'ready') {
       s = { ...READY };

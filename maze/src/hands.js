@@ -9,10 +9,10 @@
 // themselves in the picture's alpha, which is how the camera pass knows to keep them sharp (post.js).
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
-import { buildMQ01 } from './mq01.js?v=08d9c406';
-import { wind } from './wind.js?v=08d9c406';
-import { Razor } from './razor.js?v=08d9c406';
-import { gloveMaterial, wearGlove, gloveOf, handAnatomy } from './gloves.js?v=08d9c406';
+import { buildMQ01 } from './mq01.js?v=fa62bf8c';
+import { wind } from './wind.js?v=fa62bf8c';
+import { Razor } from './razor.js?v=fa62bf8c';
+import { gloveMaterial, wearGlove, gloveOf, handAnatomy } from './gloves.js?v=fa62bf8c';
 
 const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -75,7 +75,7 @@ const ROLLJ = [[0.1, 0.16, 0.1], [1.45, 1.7, 0.9], [1.5, 1.7, 0.9], [1.5, 1.6, 0
 // back down, and the lighting begins
 // at: how far from the filter's end the thumb and forefinger take it. back: how long his lips have it before the
 // two fingers are on it again. end: how long after that the lighting begins
-const TAKE = { rise: 0.03, pull: 0.075, at: 0.012, draw: 0.9, shut: 1.05, away: 1.25, back: 0.75, end: 0.3 };
+const TAKE = { rise: 0.03, pull: 0.075, at: 0.012, draw: 0.9, shut: 1.05, away: 1.25, back: 0.75, end: 0.3, speed: 1.7 };      // speed: the whole of it this much quicker than it was first timed (the clock and the arms both)
 // the hand that takes it: every finger's three joints and the thumb's six (see Arm.update), shut on a cigarette's
 // filter between the pads of the thumb and the forefinger; open, topen: how far the forefinger and the thumb are
 // eased off it before they have it
@@ -908,6 +908,8 @@ export class Hands {
     this.flameLight = new THREE.PointLight(0xffb45a, 0, 0.7, 1.6); this.scene.add(this.flameLight);
     // the razor (Meshy, split at its pin by build/fp_razor.py): already its true size, the pin at its centre, the
     // handle along +x, the blade open along -x and folding about z
+    // (and one more of it, as it was made, to lie in a maze until it is found: whimsy.js)
+    { const w = razor.scene.clone(true); w.scale.setScalar(1.2); w.position.x = -0.072; this.razorWorld = new THREE.Group(); this.razorWorld.add(w); }
     mark(razor.scene);
     razor.scene.traverse(m => { if (m.isMesh) { m.material.metalness = Math.min(m.material.metalness, 0.55); m.material.envMapIntensity = 1.1; } });
     razor.scene.scale.setScalar(1.2); razor.scene.position.x = -0.072;   // the handle's middle at the centre                         // (a barber's razor is a small thing; a little over life size reads better in the hand)
@@ -1123,7 +1125,7 @@ export class Hands {
     // the lid is shut and the pack goes back where it came from; then the lighting, below
     const K = this.take;
     if (K && smoking && dt > 0) {
-      K.t += dt;
+      K.t += dt * TAKE.speed;
       const t0 = K.had ? 0.45 : 0, T = K.t - t0;
       if (!K.swap && !K.done && K.t >= t0) { K.swap = true; this.attach(); if (this.onSound) this.onSound('pack'); }
       cigPose = !K.taken ? (T < 0.45 ? POSES.down : POSES.cigTake) : K.lips ? POSES.cigMouth : T < K.at + TAKE.draw ? POSES.cigTake : POSES.cigLips;
@@ -1300,7 +1302,7 @@ export class Hands {
       }
       // (the pack is given a small shake, and one of them stands up out of the rest)
       if (K && what === 'pack') this._add.y += 0.01 * Math.exp(-Math.pow((KT - 0.6) / 0.05, 2)) - 0.004 * Math.exp(-Math.pow((KT - 0.72) / 0.06, 2));
-      arm.update(tgt, 1 - Math.exp(-dt * (quick ? quick : what === 'razor' ? 60 : looking ? 13 : what === 'cig' ? (this.cig.phase === 'tap' ? 22 : taking ? 9 : pose === POSES.cigLips ? 7 : 5) : 9)), this._add);
+      arm.update(tgt, 1 - Math.exp(-dt * (K ? TAKE.speed : 1) * (quick ? quick : what === 'razor' ? 60 : looking ? 13 : what === 'cig' ? (this.cig.phase === 'tap' ? 22 : taking ? 9 : pose === POSES.cigLips ? 7 : 5) : 9)), this._add);
       if (what === 'cig') this.placeCig(arm);
       // the hand that takes one is brought to the cigarette standing out of the pack, until the place between its
       // two fingers is where that cigarette is; then it is in the fingers, and no longer in the pack

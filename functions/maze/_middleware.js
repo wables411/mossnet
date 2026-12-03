@@ -159,7 +159,7 @@ function remiliaDoor() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Lost in the Moss</title>
+<title>RadMoss: Lost in The Moss</title>
 <link rel="icon" href="data:,">
 <style>
   @font-face { font-family: "Freckle Face"; src: url("/maze/fonts/FreckleFace-Regular.woff2") format("woff2"); font-display: swap; }
@@ -184,7 +184,7 @@ function remiliaDoor() {
 </head>
 <body>
 <form id="door" onsubmit="return false">
-  <h1>Lost in the Moss</h1>
+  <h1>RadMoss: Lost in The Moss</h1>
   <p id="say">it opens to anyone signed in to RemiliaNET</p>
   <button type="button" id="go">sign in with RemiliaNET</button>
   <p class="notes">the <a href="/maze/notes">dev notes</a> are open for anyone to read</p>
@@ -227,7 +227,7 @@ function door(wrong) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Lost in the Moss</title>
+<title>RadMoss: Lost in The Moss</title>
 <link rel="icon" href="data:,">
 <style>
   @font-face { font-family: "Freckle Face"; src: url("/maze/fonts/FreckleFace-Regular.woff2") format("woff2"); font-display: swap; }
@@ -252,7 +252,7 @@ function door(wrong) {
 </head>
 <body>
 <form method="post" action="/maze/" autocomplete="off">
-  <h1>Lost in the Moss</h1>
+  <h1>RadMoss: Lost in The Moss</h1>
   <p>beta demo · it opens to those who know the word</p>
   <input type="password" name="word" aria-label="password" placeholder="password" autofocus required>
   <button type="submit">open</button>

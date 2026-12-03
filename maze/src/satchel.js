@@ -6,7 +6,7 @@
 // the same slot) uses it: the Book and Quill and the signed books open the
 // journal, the hand torch is switched. Everything here is drawn in code; the
 // contents are kept in localStorage. The satchel starts empty.
-import { kept } from './store.js?v=08d9c406';
+import { kept } from './store.js?v=fa62bf8c';
 const KEY = 'moss-maze-satchel-v1';
 export const COLS = 4, ROWS = 7, SLOTS = COLS * ROWS;
 
@@ -222,6 +222,22 @@ export const ITEMS = {
 // everything there is to carry (the handheld is his from the start; a written book is of his own making). One he
 // does not have yet shows in a free slot as its own shape in solid black, and says how it is come by.
 export const CATALOGUE = ['torch', 'book', 'cigs', 'lighter', 'razor', 'glasses', 'shroom'];
+// a pair of gloves (gloves.js) as one glove seen from the back, in the pair's own colours: fingers, a knuckle bar, the
+// thumb, and a cuff with its strap
+function gloveIcon(G) {
+  const hex = n => '#' + (n >>> 0).toString(16).padStart(6, '0'), main = hex(G.main), panel = hex(G.panel), trim = hex(G.trim), dark = '#0e0d0c';
+  return iconCanvas(g => {
+    const rect = rectOn(g);
+    const parts = [[9, 6, 3, 10, main], [13, 3, 3, 13, main], [17, 4, 3, 12, main], [21, 8, 3, 8, main], [8, 15, 17, 9, main], [9, 24, 15, 5, panel]];
+    for (const [x, y, w, h] of parts) rect(x - 1, y - 1, w + 2, h + 2, dark);
+    lineOn(g, 7, 20, 4, 14, dark, 5);
+    for (const [x, y, w, h, c] of parts) rect(x, y, w, h, c);
+    lineOn(g, 7, 20, 4, 14, main, 3);
+    rect(9, 15, 15, 2, panel); rect(9, 14, 15, 1, trim);            // the knuckle bar and its piping
+    for (const x of [9, 13, 17, 21]) rect(x, 10, 3, 1, panel);      // a seam across each finger
+    rect(8, 23, 17, 1, trim); rect(9, 26, 15, 1, trim); rect(20, 25, 3, 3, trim);   // the cuff's edge, the strap and its tab
+  });
+}
 function shadeIcon(cv) { const g = cv.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#0b0907'; g.fillRect(0, 0, ICON, ICON); return cv; }
 function fresh() { return { slots: new Array(SLOTS).fill(null) }; }
 function load() {
@@ -237,10 +253,11 @@ export class Satchel {
   //   finds()   -> [{ id, name, found }]                  (the Finds tab: red until found, green after)
   //   onFind(id)                                          a found one was chosen
   //   options() -> [{ label, value, run() }]              (the Options tab)
+  //   gloves()  -> [{ id, name, main, panel, trim, held, worn, how }]   every pair of gloves; onGlove(id) puts one on
   constructor($, opts = {}) {
     this.$ = $; this.opts = opts;
     this.state = load();
-    this.from = null; this.isOpen = false; this.selected = -1; this.named = -1; this.tab = 'bag'; this.locked = new Array(SLOTS).fill(null);
+    this.from = null; this.isOpen = false; this.selected = -1; this.named = -1; this.tab = 'bag'; this.locked = new Array(SLOTS).fill(null); this.pairs = new Array(SLOTS).fill(null);
     this.coarse = matchMedia('(pointer: coarse)').matches;
     this.bg = $('#sat-bg');
     drawPanel(this.bg, this.tab);
@@ -262,7 +279,7 @@ export class Satchel {
       const b = make('button', 'slot'); b.dataset.i = i;
       b.style.left = slotX(i) + 'px'; b.style.top = slotY(i) + 'px';
       b.addEventListener('pointerenter', () => { if (!this.coarse && !this.drag) this.name(i); });
-      b.addEventListener('pointerleave', () => { if (!this.coarse && this.named === i && !this.menuOpen) { if (this.locked[i]) this.say(''); this.name(-1); } });
+      b.addEventListener('pointerleave', () => { if (!this.coarse && this.named === i && !this.menuOpen) { if (this.locked[i] || this.pairs[i]) this.say(''); this.name(-1); } });
       b.addEventListener('click', e => { e.preventDefault(); if (this.swallow) { this.swallow = false; return; } this.tap(i); });
       b.addEventListener('contextmenu', e => { e.preventDefault(); this.openMenu(i, e.clientX, e.clientY); });
       b.addEventListener('pointerdown', e => this.press(i, e));
@@ -406,14 +423,24 @@ export class Satchel {
     // what he does not have yet, each in the next free slot
     const missing = CATALOGUE.filter(k => !this.has(k));
     this.locked = this.state.slots.map(s => (s ? null : missing.shift() || null));
+    // the gloves (opts.gloves): every pair there is, in the last free slots; one not earned yet is a black shape
+    const pairs = (this.opts.gloves ? this.opts.gloves() : []) || [], free = [];
+    for (let i = 0; i < SLOTS; i++) if (!this.state.slots[i] && !this.locked[i]) free.push(i);
+    this.pairs = new Array(SLOTS).fill(null);
+    free.slice(-pairs.length).forEach((i, k) => { this.pairs[i] = pairs[k]; });
     for (let i = 0; i < SLOTS; i++) {
-      const it = this.state.slots[i], cell = this.cells[i], lk = this.locked[i];
-      cell.classList.toggle('held', !!it); cell.classList.toggle('locked', !!lk); cell.classList.toggle('selected', i === this.selected);
-      const want = it ? it.kind : lk ? 'locked:' + lk : '', extra = it ? `${it.book ?? ''}|${it.n ?? ''}|${it.perk ?? ''}` : '';
+      const it = this.state.slots[i], cell = this.cells[i], lk = this.locked[i], gl = this.pairs[i];
+      cell.classList.toggle('held', !!it); cell.classList.toggle('locked', !!lk || !!(gl && !gl.held)); cell.classList.toggle('selected', i === this.selected);
+      cell.classList.toggle('glove', !!(gl && gl.held));
+      const want = it ? it.kind : lk ? 'locked:' + lk : gl ? 'glove:' + gl.id : '', extra = it ? `${it.book ?? ''}|${it.n ?? ''}|${it.perk ?? ''}` : gl ? `${gl.held ? 1 : 0}|${gl.worn ? 1 : 0}` : '';
       if (cell.dataset.kind === want && cell.dataset.extra === extra) continue;
       cell.dataset.kind = want; cell.dataset.extra = extra;
       cell.innerHTML = '';
-      if (lk && ICONS[lk]) { const cv = shadeIcon(ICONS[lk]()); cv.className = 'icon'; cell.appendChild(cv); cell.setAttribute('aria-label', this.lockText(lk)); }
+      if (gl) {
+        const cv = gl.held ? gloveIcon(gl) : shadeIcon(gloveIcon(gl)); cv.className = 'icon'; cell.appendChild(cv);
+        cell.setAttribute('aria-label', gl.held ? `${gl.name} gloves${gl.worn ? ', worn' : ''}` : this.gloveText(gl));
+        if (gl.worn) { const p = document.createElement('span'); p.className = 'worn'; p.title = 'the pair you are wearing'; cell.appendChild(p); }
+      } else if (lk && ICONS[lk]) { const cv = shadeIcon(ICONS[lk]()); cv.className = 'icon'; cell.appendChild(cv); cell.setAttribute('aria-label', this.lockText(lk)); }
       else if (it && ICONS[it.kind]) {
         const cv = ICONS[it.kind](); cv.className = 'icon'; cell.appendChild(cv); cell.setAttribute('aria-label', this.itemName(it));
         if (it.kind === 'cigs' || (it.kind === 'shroom' && (it.n ?? 1) > 1)) { const n = document.createElement('span'); n.className = 'n'; n.textContent = String(it.n ?? 20); cell.appendChild(n); }
@@ -425,10 +452,17 @@ export class Satchel {
   verbOf(it) { return this.opts.verb ? this.opts.verb(it) : 'Use'; }
   // what a thing not yet his says of itself: its name, and how it is come by (main.js knows which collection gives it)
   lockText(kind) { const nm = ITEMS[kind].name, how = this.opts.lockHow ? this.opts.lockHow(kind) : ''; return `${nm} - undiscovered.${how ? ' ' + how : ''}`; }
+  // what a pair of gloves not yet his says of itself
+  gloveText(gl) { return `${gl.name} gloves - locked.${gl.how ? ' ' + gl.how : ''}`; }
   name(i) {
     this.named = i;
     const it = i >= 0 ? this.state.slots[i] : null;
     const el = this.$('#sat-name');
+    const gl = !it && i >= 0 && this.tab === 'bag' ? this.pairs[i] : null;
+    if (gl) {
+      el.innerHTML = ''; const q = document.createElement('span'); q.className = 'verb'; q.textContent = !gl.held ? 'Locked' : gl.worn ? 'Wearing' : 'Wear'; el.appendChild(q); el.appendChild(document.createTextNode(` ${gl.name} gloves`)); el.classList.add('show');
+      this.say(gl.held ? '' : this.gloveText(gl)); return;
+    }
     if (!it && i >= 0 && this.locked[i] && this.tab === 'bag') {
       el.innerHTML = ''; const q = document.createElement('span'); q.className = 'verb'; q.textContent = 'Undiscovered'; el.appendChild(q); el.appendChild(document.createTextNode(' ' + ITEMS[this.locked[i]].name)); el.classList.add('show');
       this.say(this.lockText(this.locked[i])); return;
@@ -450,6 +484,14 @@ export class Satchel {
   tap(i) {
     if (this.menuOpen) { this.closeMenu(); return; }
     const it = this.state.slots[i];
+    const gl = !it ? this.pairs[i] : null;
+    if (gl) {
+      // a pair of gloves: one not earned says how it is earned; one earned is put on (on a phone, at the second tap)
+      if (!gl.held || gl.worn || (this.coarse && this.selected !== i)) { this.selected = i; this.name(i); this.render(); return; }
+      if (this.opts.sound && this.opts.sound.use) this.opts.sound.use();
+      if (this.opts.onGlove) this.opts.onGlove(gl.id);
+      this.selected = -1; this.render(); this.name(this.coarse ? -1 : i); return;
+    }
     if (!it) { const lk = this.locked[i]; this.selected = lk ? i : -1; if (!lk) this.say(''); this.name(lk ? i : -1); this.render(); return; }
     if (this.coarse && this.selected !== i) { this.selected = i; this.name(i); this.render(); return; }
     this.use(i);

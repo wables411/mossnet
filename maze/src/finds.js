@@ -3,7 +3,7 @@
 // a few seconds. The drawings are a child's, in wax crayon (owner, 2026-11-18:
 // "as if drawn by child"). A hidden Radbro head, once found and tapped, is kept
 // the same way. (The journal the player writes in is src/book.js.)
-import { kept } from './store.js?v=08d9c406';
+import { kept } from './store.js?v=fa62bf8c';
 
 export const FINDS = {
   yakushima: { kind: 'seedling', title: 'a cedar seedling on a boulder', note: 'rooted in the moss on top of a granite boulder, two hands high, with nothing under it but rock. the thousand-year cedars all began like this; their roots went down over the stone to find the ground.' },

@@ -2,9 +2,9 @@
 // and snow where the weather has them, and after dark the fireflies of the
 // places that have them, blinking over the water on their own clocks.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { streakTexture } from './geometry.js?v=08d9c406';
-import { wind } from './wind.js?v=08d9c406';
-import { torchPoints } from './torch.js?v=08d9c406';
+import { streakTexture } from './geometry.js?v=fa62bf8c';
+import { wind } from './wind.js?v=fa62bf8c';
+import { torchPoints } from './torch.js?v=fa62bf8c';
 
 function softDot(size = 64) {
   const c = document.createElement('canvas'); c.width = c.height = size;
@@ -15,6 +15,8 @@ function softDot(size = 64) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// how fast the air carries the spores toward the way out (m/s): everywhere, and that much more at the exit itself
+const FLOW = { far: 0.1, near: 0.28 };
 export class Particles {
   constructor(scene, quality) {
     this.scene = scene;
@@ -158,17 +160,27 @@ export class Particles {
     this.dripV[i] = 0;
   }
 
+  // the way out as the air knows it (scent.js), or null: the spores drift that way
+  setFlow(flow) { this.flow = flow; if (!this.sporeV) this.sporeV = new Float32Array(this.nSpore * 2); this.sporeV.fill(0); }
   update(dt, center) {
     this.time += dt;
     this.center.copy(center);
     const R = this.range;
     const p = this.sporeGeo.attributes.position.array;
+    const flow = this.flow, fv = this.sporeV, fo = this._fo || (this._fo = [0, 0, 0]), fk = 1 - Math.exp(-1.2 * dt);
     for (let i = 0; i < this.nSpore; i++) {
       const s0 = this.sporeSeed[i * 3], s1 = this.sporeSeed[i * 3 + 1], sp = this.sporeSeed[i * 3 + 2];
       const t = this.time * 0.25;
       p[i * 3] += (Math.sin(t + s0) * 0.5 + Math.cos(t * 1.7 + s1) * 0.2) * dt * sp * 0.35;
       p[i * 3 + 1] += (Math.sin(t * 1.3 + s1) * 0.12 - 0.03) * dt * sp;
       p[i * 3 + 2] += (Math.cos(t * 0.9 + s0) * 0.5 + Math.sin(t * 1.9 + s1) * 0.2) * dt * sp * 0.35;
+      if (flow) {
+        // carried toward the way out: each eases into the current of the tile it is over, stronger nearer the exit
+        flow.at(p[i * 3], p[i * 3 + 2], fo);
+        const v = (FLOW.far + FLOW.near * fo[2]) * (fo[2] > 0 ? 1 : 0) * sp;
+        fv[i * 2] += (fo[0] * v - fv[i * 2]) * fk; fv[i * 2 + 1] += (fo[1] * v - fv[i * 2 + 1]) * fk;
+        p[i * 3] += fv[i * 2] * dt; p[i * 3 + 2] += fv[i * 2 + 1] * dt;
+      }
       if (p[i * 3] < center.x - R) p[i * 3] += 2 * R; else if (p[i * 3] > center.x + R) p[i * 3] -= 2 * R;
       if (p[i * 3 + 2] < center.z - R) p[i * 3 + 2] += 2 * R; else if (p[i * 3 + 2] > center.z + R) p[i * 3 + 2] -= 2 * R;
       if (p[i * 3 + 1] < 0.05) p[i * 3 + 1] = 3.2; else if (p[i * 3 + 1] > 3.3) p[i * 3 + 1] = 0.1;

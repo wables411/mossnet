@@ -21,6 +21,20 @@
 // that one refuses is tried on the next; big jobs start on a different one each time, so no one of them is leaned on.
 const ETH_RPCS = ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org', 'https://eth-mainnet.public.blastapi.io', 'https://rpc.mevblocker.io'];
 const RH_RPC = 'https://rpc.mainnet.chain.robinhood.com';
+const BASE_RPCS = ['https://base-rpc.publicnode.com', 'https://mainnet.base.org', 'https://base.drpc.org'];
+// Collections that are not shown in the gallery but that give a pair of gloves in the maze when one is held (the
+// game's gloves.js GLOVE_HOLDS): each a list of [chain, contract], any one of which will do. Read with balanceOf,
+// so a token (the Cult coin) counts by any amount held. (Each checked on chain 2026-12-03: name() answers.)
+const HOLDS = {
+  cult: [['eth', '0x0000000000c5dc95539589fbd24be07c6c14eca4']],                  // Milady Cult Coin
+  radbro2: [['eth', '0xabcdb5710b88f456fed1e99025379e2969f29610']],               // Radbro Webring V2
+  gardenbold: [['eth', '0xeed41d06ae195ca8f5cacace4cd691ee75f0683f']],            // Cigawrettes
+  lawb: [['eth', '0x0ef7ba09c38624b8e9cc4985790a2f5dbfc1dc42'],                   // lawbsters
+    ['eth', '0xd7922cd333da5ab3758c95f774b092a7b13a5449'],                        // LAWBSTARZ
+    ['base', '0x13c33121f8a73e22ac6aa4a135132f5ac7f221b2'],                       // ascii Lawbsters
+    ['eth', '0x2d278e95b2fc67d4b27a276807e24e479d9707f6'],                        // Pixelawbsters
+    ['eth', '0x16088508ddab9eb0a0ab8a16bda23994b186d720']],                       // Pixelawbsters (the other contract)
+};
 const MULTICALL = '0xcA11bde05977b3631167028862bE2a173976CA11';
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const IPFS = ['https://ipfs.filebase.io/ipfs/', 'https://gateway.pinata.cloud/ipfs/', 'https://ipfs.io/ipfs/'];      // tried in turn: gateways come and go, and some refuse some content
@@ -47,7 +61,8 @@ const SEL = { ownerOf: '6352211e', balanceOf: '70a08231', tokenOfOwnerByIndex: '
 
 let RH_KEYED = '';      // env.ROBINHOOD_RPC_URL, set on each request: the same provider the site's /rpc/robinhood uses
 async function rpc(chain, body, turn = 0) {
-  const urls = chain === 'rh' ? [RH_KEYED, RH_RPC].filter(Boolean) : ETH_RPCS.map((_, i) => ETH_RPCS[(i + turn) % ETH_RPCS.length]);
+  const list = chain === 'base' ? BASE_RPCS : ETH_RPCS;
+  const urls = chain === 'rh' ? [RH_KEYED, RH_RPC].filter(Boolean) : list.map((_, i) => list[(i + turn) % list.length]);
   let last = 'no answer';
   for (const url of urls) {
     try {
@@ -85,11 +100,11 @@ function aggRead(hex, n) {
 }
 async function batch(chain, calls) {
   if (!calls.length) return [];
-  if (chain === 'eth') {
+  if (chain === 'eth' || chain === 'base') {      // (Multicall3 is at the same address on both)
     const out = [];
     for (let i = 0; i < calls.length; i += 300) {
       const part = calls.slice(i, i + 300);
-      const r = await rpc('eth', call(MULTICALL, aggCall(part.map(c => ({ to: c.params[0].to, data: c.params[0].data.slice(2) })))));
+      const r = await rpc(chain, call(MULTICALL, aggCall(part.map(c => ({ to: c.params[0].to, data: c.params[0].data.slice(2) })))));
       out.push(...aggRead(r.result, part.length));
     }
     return out;
@@ -195,6 +210,16 @@ async function perks(url, ctx) {
       const got = owners.map((_, oi) => (res ? res[oi * ks.length + ki] : null));
       if (got.some(r => !r)) { unread.push(k); return; }
       held[k] = got.reduce((n, r) => n + asNumber(r), 0);
+    });
+  }
+  // the collections that give gloves: any one contract of a set will do; a contract that does not answer a
+  // balance is passed over, a chain that does not answer at all leaves its sets unread
+  for (const chain of ['eth', 'base']) {
+    const pairs = Object.keys(HOLDS).flatMap(k => HOLDS[k].filter(h => h[0] === chain).map(h => [k, h[1]])); if (!pairs.length) continue;
+    const res = await batch(chain, owners.flatMap(o => pairs.map(p => call(p[1], SEL.balanceOf + pad(o))))).catch(() => null);
+    pairs.forEach(([k], pi) => {
+      if (!res) { if (!unread.includes(k)) unread.push(k); return; }
+      held[k] = (held[k] || 0) + owners.reduce((n, _, oi) => n + (res[oi * pairs.length + pi] ? Math.min(1, asNumber(res[oi * pairs.length + pi])) : 0), 0);
     });
   }
   const out = json({ owners, held, unread }, 200, unread.length ? 'no-store' : 'public, max-age=120');

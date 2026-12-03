@@ -185,7 +185,8 @@ export class Handheld {
       if (!res.ok) { this.status = 'down'; return; }
       // the reply is { data: { messages: [...], has_more, next_cursor } }, oldest first
       const p = await res.json(), d = (p && p.data) || p || {}, list = Array.isArray(d) ? d : Array.isArray(d.messages) ? d.messages : [];
-      this.messages = list.map(m => this.read(m)).filter(m => m.text);
+      const waiting = this.messages.filter(m => m.pending);      // (a line of his own still on its way stays on the page)
+      this.messages = list.map(m => this.read(m)).filter(m => m.text).concat(waiting);
       this.status = '';
     } catch { this.status = 'down'; }
     finally { this.busy = false; this.draw(); if (this.onFeed) this.onFeed(this.messages, this.status); }
@@ -195,22 +196,30 @@ export class Handheld {
     if (this.sending) return;
     if (!text) { this.type(false); if (this.onEmpty) this.onEmpty(); return; }   // enter on an empty line: done writing
     if (this.demo) { this.messages.push({ id: Date.now(), who: 'you', text }); this.input.value = ''; this.draw(); if (this.onSay) this.onSay(); return; }
+    if (new TextEncoder().encode(text).length > 8192) { this.say('too long'); return; }
+    // his line is on the page the moment he sends it, a little pale until RemiliaNET has it; if it is refused the
+    // line comes off the page and goes back under his fingers, with the reason
+    const mine = { id: 'mine' + Date.now(), who: store.get('remilia-handle') || 'you', text, pending: true };
+    this.messages.push(mine); this.input.value = ''; this.scroll = 0;
+    const back = why => { const i = this.messages.indexOf(mine); if (i >= 0) this.messages.splice(i, 1); if (this.input && !this.input.value) this.input.value = text; if (why) this.say(why); };
     this.sending = true; this.draw();
     try {
       const t = await this.token();
-      if (!t) { this.status = 'signedout'; return; }
-      if (new TextEncoder().encode(text).length > 8192) { this.say('too long'); return; }
+      if (!t) { back(); this.status = 'signedout'; return; }
       const res = await fetch(`${API}/global-chat/messages`, { method: 'POST', credentials: 'omit', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
       if (res.status === 201 || res.ok) {
         const p = await res.json().catch(() => null), m = p && (p.data || p);
-        if (m && (m.text || m.content)) this.messages.push(this.read(m));
-        this.input.value = ''; if (this.onSay) this.onSay();
-      } else if (res.status === 429) this.say('too fast: one every 2 seconds');
-      else if (res.status === 403) this.say((await this.why(res)) === 'insufficient_scope' ? 'this app may not post yet' : 'this account may not post');
-      else if (res.status === 400 || res.status === 413) this.say('too long');
-      else if (res.status === 401) this.status = 'signedout';
-      else this.say('not sent');
-    } catch { this.say('not sent'); }
+        const got = m && (m.text || m.content) ? this.read(m) : null, i = this.messages.indexOf(mine);
+        mine.pending = false;
+        if (got && this.messages.some(x => x !== mine && x.id === got.id)) { if (i >= 0) this.messages.splice(i, 1); }      // (the feed brought it in first)
+        else if (got && i >= 0) this.messages[i] = got; else if (got) this.messages.push(got);
+        if (this.onSay) this.onSay();
+      } else if (res.status === 429) back('too fast: one every 2 seconds');
+      else if (res.status === 403) back((await this.why(res)) === 'insufficient_scope' ? 'this app may not post yet' : 'this account may not post');
+      else if (res.status === 400 || res.status === 413) back('too long');
+      else if (res.status === 401) { back(); this.status = 'signedout'; }
+      else back('not sent');
+    } catch { back('not sent'); }
     finally { this.sending = false; this.draw(); }
   }
   say(note) { this.note = note; this.noteT = 2.5; }
@@ -269,7 +278,7 @@ export class Handheld {
     else if (this.status === 'barred') { say('chat is closed to this account.'); say(''); say('RemiliaNET says this account may not read global chat.', true); }
     else if (this.status === 'noscope') { say('no chat permission.'); say(''); say('this app has not been granted RemiliaNET chat yet.', true); }
     else if (this.status === 'down') say('no signal. trying again.', true);
-    else for (const m of this.messages) { const ls = this.wrap(`${m.who}: ${m.text}`, W - pad * 2); ls.forEach((l, i) => lines.push([l, false, i === 0 ? m.who.length + 1 : 0])); }
+    else for (const m of this.messages) { const ls = this.wrap(`${m.who}: ${m.text}`, W - pad * 2); ls.forEach((l, i) => lines.push([l, !!m.pending, i === 0 ? m.who.length + 1 : 0])); }
     const per = Math.floor(room / lh);
     if (this.page === 'chat') this.scroll = Math.min(this.scroll, Math.max(0, lines.length - per));
     const end = this.page === 'chat' ? lines.length - this.scroll : lines.length;

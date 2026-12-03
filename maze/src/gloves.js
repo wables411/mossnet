@@ -19,19 +19,27 @@ const hex = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 // finger ribs). print: what is printed on the back's cloth (0 none, 1 camouflage, 2 weave, 3 grain, 4 chevrons,
 // 5 twill, 6 stripes, 7 a run of colour from cuff to fingertips, 8 scales) in colours a and b. wear: 0 new .. 1 old.
 export const GLOVES = [
-  { id: 'field', mark: 'smiley', name: 'Field Black', need: 0, main: 0x3a3d40, panel: 0x232426, trim: 0x8a9a45, mesh: 0x1c1d1f, palm: 0x4a443d, guard: 0x1a1a1c, print: 0, a: 0x3a3d40, b: 0x3a3d40, wear: 0.55 },
+  { id: 'field', mark: 'smiley', name: 'Remilia Yellow', need: 0, main: 0xf5d312, panel: 0x1b1b1d, trim: 0x0e0e10, mesh: 0x1c1c1e, palm: 0x2c2a27, guard: 0x141416, print: 0, a: 0xf5d312, b: 0xf5d312, wear: 0.3 },
   { id: 'mosscamo', mark: 'feint', name: 'Moss Camo', need: 1, main: 0x6f8238, panel: 0x2c3320, trim: 0xd9c67a, mesh: 0x252b1a, palm: 0x8c7a55, guard: 0x1e2315, print: 1, a: 0x34461f, b: 0xa8ad68, wear: 0.6 },
-  { id: 'crimson', mark: 'radbro', name: 'Ember Weave', need: 2, main: 0xb81c22, panel: 0x1f1f22, trim: 0xeee8dc, mesh: 0x2a0a0c, palm: 0x2b2a2a, guard: 0x161617, print: 2, a: 0x5c0a0e, b: 0x161618, wear: 0.35 },
+  { id: 'crimson', mark: 'radbro', name: 'Olive Plate', need: 2, main: 0x66752f, panel: 0x111210, trim: 0x0d0e0c, mesh: 0x0e0f0e, palm: 0x23261c, guard: 0x55642a, print: 3, a: 0x47541f, b: 0x76863a, wear: 0.8 },
   { id: 'bone', mark: 'feint', name: 'Bone Leather', need: 3, main: 0xd6cab0, panel: 0xa89470, trim: 0x6a4a2c, mesh: 0x8a7a5c, palm: 0xb9a57e, guard: 0x5a4630, print: 3, a: 0xa8946f, b: 0xd9cdb4, wear: 0.7 },
-  { id: 'hazard', mark: 'smiley', name: 'Tunnel Hazard', need: 4, main: 0xe8b414, panel: 0x1e1e20, trim: 0xf2f0ea, mesh: 0x242426, palm: 0x3a3733, guard: 0x161617, print: 4, a: 0x161618, b: 0xe8b414, wear: 0.65 },
-  { id: 'carbon', mark: 'lawb', name: 'Slate Carbon', need: 5, main: 0x4b5560, panel: 0x1f252c, trim: 0x8fb3c9, mesh: 0x161a1f, palm: 0x30353b, guard: 0x14171b, print: 5, a: 0x161b21, b: 0x7a8896, wear: 0.25 },
-  { id: 'tiger', mark: 'radbro', name: 'Amber Stripe', need: 6, main: 0xe07a12, panel: 0x22170d, trim: 0xf2b23a, mesh: 0x24160b, palm: 0x4a3724, guard: 0x17100a, print: 6, a: 0x160f0a, b: 0xf2b23a, wear: 0.5 },
+  { id: 'hazard', mark: 'smiley', name: 'Remilia White', need: 4, main: 0xf1efe8, panel: 0xdad7ce, trim: 0xf5d312, mesh: 0xc9c6bd, palm: 0xe4e0d6, guard: 0xf5d312, print: 0, a: 0xf1efe8, b: 0xf1efe8, wear: 0.25 },
+  { id: 'carbon', mark: 'lawb', name: 'Red Lawbster', need: 5, main: 0xdc2a18, panel: 0x7c120c, trim: 0xbfe6e2, mesh: 0x5c0d09, palm: 0x8e1b12, guard: 0x4a0a07, print: 8, a: 0x9c170e, b: 0xff5a30, wear: 0.3 },
+  { id: 'tiger', mark: 'radbro', name: 'Tiger Stripe', need: 6, main: 0xff6a00, panel: 0xf05a00, trim: 0x0d0805, mesh: 0x1a0f07, palm: 0x2a1c12, guard: 0xff7a0a, print: 6, a: 0x0d0805, b: 0xff6a00, wear: 0.3 },
   { id: 'fade', mark: 'lawb', name: 'Dusk Run', need: 7, main: 0xd9338f, panel: 0x24276a, trim: 0xf2c23a, mesh: 0x1c1e55, palm: 0x35305a, guard: 0x191b47, print: 7, a: 0x3a4be0, b: 0xf08a3a, wear: 0.2 },
   { id: 'snake', mark: 'moss', name: 'Swamp Scale', need: 8, main: 0x13a05a, panel: 0x0c3a23, trim: 0xc9e86a, mesh: 0x0a2c17, palm: 0x26382b, guard: 0x08200f, print: 8, a: 0x073a22, b: 0x7fe09a, wear: 0.4 },
 ];
 export const gloveOf = id => GLOVES.find(g => g.id === id) || GLOVES[0];
 // the pairs a player has: the first, and one for each maze got out of (records.fastest holds a time for each)
-export const glovesHeld = records => GLOVES.filter(g => !g.need || (records.fastest && records.fastest[g.need]));
+// A pair is also his for as long as a connected wallet holds something of the collection its mark belongs to
+// (asked of the chains by the site with the moss perks: main.js checkPerks). what: said in the satchel.
+export const GLOVE_HOLDS = {
+  smiley: { set: 'cult', what: 'any Milady Cult Coin' },
+  radbro: { set: 'radbro2', what: 'a Radbro Webring V2' },
+  feint: { set: 'gardenbold', what: 'a Cigawrette' },
+  lawb: { set: 'lawb', what: 'a Lawbster (any of the lawb collections)' },
+};
+export const glovesHeld = (records, held = {}) => GLOVES.filter(g => !g.need || (records.fastest && records.fastest[g.need]) || (GLOVE_HOLDS[g.mark] && held[GLOVE_HOLDS[g.mark].set] > 0));
 
 // The hand's own measurements, for the glove to be cut to: every finger's joints and tip and how thick it is, in
 // the hand's own space (metres: x along the fingers from the wrist, y to the thumb's side, z out of the palm).
@@ -67,7 +75,10 @@ const GEO = /* glsl */`
 uniform vec3 uJ[20];        // each finger's root, two joints and tip: thumb, index, middle, ring, little
 uniform float uFR[5];       // how thick each is (its radius)
 uniform vec3 uThumbBack;
-const float DECAL = 0.031;      // how wide the patch on the back of the hand is
+const float DECAL = 0.074;      // how wide the patch on the back of the hand is (all the back there is: from the wrist strap to over the knuckles, printed across the guard)
+const float DECAL_X = 0.0655;   // how far from the wrist its middle lies
+const float PALM_DECAL = 0.036; // the same mark printed in the palm: how wide, and where (from the wrist, toward the thumb)
+const vec2 PALM_AT = vec2(0.054, 0.004);
 const float KNUCKLE = 0.019;   // the knuckles lie this far behind the roots of the fingers (the rig's first joints are at the webs)
 // gF: which finger (-1: none, the body of the hand). gS: metres along it from its root. gL: its length. gS1, gS2:
 // where its two joints are. gPhi: the angle round it from the middle of its back. gRad: its radius. gD: how far from its bone
@@ -258,11 +269,11 @@ vec3 gloveColour(vec3 P, vec3 N) {
       col = mix(col, uCTrim * (0.85 + 0.3 * gNoise(P * 500.0)), pipe); gHt += 0.0008 * pipe * (1.0 - smoothstep(0.0, 0.0013, abs(mid)) * 0.6);
       gAO *= 1.0 - 0.3 * (line(mid, 0.003) - line(mid, 0.0013)) * step(0.027, x) * step(u, -0.013);
       // the patch on the back of the hand, where a pair has one (its top toward the fingers, read from the wearer's eye)
-      vec2 duv = vec2(0.5 - (y + 0.0015) / DECAL * uGlove.z, 0.5 + (x - 0.0475) / DECAL);
+      vec2 duv = vec2(0.5 - (y + 0.0015) / DECAL * uGlove.z, 0.5 + (x - DECAL_X) / DECAL);
       vec4 dc = texture2D(uDecal, duv) * step(abs(duv.x - 0.5), 0.5) * step(abs(duv.y - 0.5), 0.5);
       // vents: three short slits in the middle panel, by the wrist (not through a patch)
       for (int i = 0; i < 3; i++) { float vsd = sdBox(vec2(x - 0.047, y + 0.0015 - (float(i) - 1.0) * 0.0062), vec2(0.0075, 0.0012), 0.0011); float vin = smoothstep(0.0003, -0.0003, vsd) * step(0.0, mid) * (1.0 - dc.a); gHt -= 0.0005 * vin; col = mix(col, uCGuard * 0.5, vin); }
-      col = mix(col, dc.rgb * (0.9 + 0.2 * gNoise(P * 700.0)), dc.a); gHt += 0.0006 * dc.a; gRough = mix(gRough, 0.62, dc.a);
+      gHt += 0.0006 * dc.a;
       // the knuckle guard: a rubber plate with a boss over each knuckle
       float gsd = sdBox(vec2(u, y - (ki.y + kp.y) * 0.5), vec2(0.0125, (ki.y - kp.y) * 0.5 + 0.0105), 0.007);
       float gin = raised(gsd, 0.0012);
@@ -273,6 +284,8 @@ vec3 gloveColour(vec3 P, vec3 N) {
         float slot = line(bsd + 0.003, 0.0006) * gin; col = mix(col, uCTrim, slot * 0.9); gHt -= 0.0002 * slot;
       }
       if (gsd > -0.003 && gsd < 0.004) seam(gsd - 0.0002, y + x, col, 1.0);
+      // the patch is printed over the guard too (the bosses still stand up through it), and under the strap
+      col = mix(col, dc.rgb * (0.9 + 0.2 * gNoise(P * 700.0)), dc.a * 0.96); gRough = mix(gRough, 0.62, dc.a);
       // the strap across the wrist: webbing, held by a rubber pull tab on the little finger's side
       float ssd = abs(x - 0.016) - 0.0105, sin_ = raised(ssd, 0.0007);
       vec3 web = uCPanel * (0.8 + 0.25 * sin(y * 4200.0) * sin(x * 900.0)) * 1.15 + 0.004;
@@ -297,9 +310,13 @@ vec3 gloveColour(vec3 P, vec3 N) {
       col = mix(col, leather(P, pad), bin); gHt += 0.0009 * bin;
       float cut = (line(y - mix(kp.y, ki.y, 0.34), 0.0007) + line(y - mix(kp.y, ki.y, 0.68), 0.0007)) * bin; gHt -= 0.0005 * cut; col *= 1.0 - 0.45 * cut;
       if (abs(bsd + 0.002) < 0.004) seam(bsd + 0.002, y + x, col, -1.0);
+      // the pair's mark again, printed on the leather of the palm (read from the wearer's eye when the palm is turned up)
+      vec2 puv = vec2(0.5 + (y - PALM_AT.y) / PALM_DECAL * uGlove.z, 0.5 + (x - PALM_AT.x) / PALM_DECAL);
+      vec4 pc = texture2D(uDecal, puv) * step(abs(puv.x - 0.5), 0.5) * step(abs(puv.y - 0.5), 0.5);
+      col = mix(col, pc.rgb * (0.82 + 0.3 * gNoise(P * 700.0)) * (1.0 - 0.2 * (c1 + c2)), pc.a * 0.92); gHt += 0.0003 * pc.a; gRough = mix(gRough, 0.66, pc.a);
       // breathing holes in the open leather between them
       vec2 g = vec2(x, y) / 0.0042; g.x += mod(floor(g.y), 2.0) * 0.5;
-      float hole = smoothstep(0.17, 0.1, length(fract(g) - 0.5)) * step(0.0015, hsd) * step(0.0015, bsd) * step(0.03, x) * step(u, -0.022) * step(y, t1.y - 0.004);
+      float hole = smoothstep(0.17, 0.1, length(fract(g) - 0.5)) * step(0.0015, hsd) * step(0.0015, bsd) * (1.0 - pc.a) * step(0.03, x) * step(u, -0.022) * step(y, t1.y - 0.004);
       hole *= 1.0 - clamp(fwidth(x) / 0.0042 * 1.5 - 0.4, 0.0, 1.0);
       gHt -= 0.0003 * hole; col *= 1.0 - 0.7 * hole;
       // the pull loop at the wrist
@@ -328,7 +345,7 @@ vec3 gloveColour(vec3 P, vec3 N) {
 // The marks. Each pair carries one, twice: small on the rubber pull tab at the wrist, and (all but the moss sprig)
 // as a patch sewn on the back of the hand. They are the owner's own: the Remilia smiley (game/ref/logo.jpg: a yellow
 // disc, two tall eyes let in from its top edge, a thin wide smile), the Radbro wordmark, the Winnsboro Feint
-// "garden bold" pack (game/ref/feint.jpg: pale green, blue serif, a garden trowel), and a lobster for Lawbster.
+// "garden bold" pack with its eyes (the owner's picture, cut out: models/marks/feint.png), and a lobster for Lawbster.
 const css = h => '#' + h.toString(16).padStart(6, '0');
 const DRAW = {
   smiley(g, cx, cy, R) {
@@ -351,21 +368,15 @@ const DRAW = {
     g.strokeStyle = '#0a0a0a'; g.lineWidth = R * 0.17; g.strokeText('Radbro', 0, 0); g.fillStyle = '#ffe23a'; g.fillText('Radbro', 0, 0);
     g.restore();
   },
-  trowel(g, cx, cy, h) {
-    g.save(); g.translate(cx, cy); g.rotate(0.12);
-    g.fillStyle = '#b9bcc0'; g.beginPath(); g.moveTo(0, -h / 2); g.quadraticCurveTo(h * 0.2, -h * 0.2, h * 0.13, h * 0.02); g.lineTo(-h * 0.13, h * 0.02); g.quadraticCurveTo(-h * 0.2, -h * 0.2, 0, -h / 2); g.fill();
-    g.fillRect(-h * 0.025, 0, h * 0.05, h * 0.12);
-    g.fillStyle = '#7a4a34'; g.beginPath(); g.roundRect(-h * 0.055, h * 0.1, h * 0.11, h * 0.4, h * 0.05); g.fill();
-    g.restore();
-  },
+  // Winnsboro Feint, garden bold: the owner's own picture of the pack with its two eyes, cut out of its ground
+  // (models/marks/feint.png), as it is: nothing redrawn
   feint(g, cx, cy, R, small) {
-    g.fillStyle = '#cfeec4'; g.beginPath(); g.roundRect(cx - R * 0.94, cy - R, R * 1.88, R * 2, R * 0.1); g.fill();
-    g.strokeStyle = '#2b3580'; g.lineWidth = R * 0.035; g.beginPath(); g.roundRect(cx - R * 0.87, cy - R * 0.93, R * 1.74, R * 1.86, R * 0.07); g.stroke();
-    if (small) { DRAW.trowel(g, cx, cy, R * 1.5); return; }
-    g.fillStyle = '#2b3580'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `bold ${R * 0.27}px Georgia, "Times New Roman", serif`; g.fillText('WINNSBORO', cx, cy - R * 0.62); g.fillText('FEINT', cx, cy - R * 0.36);
-    DRAW.trowel(g, cx, cy + R * 0.22, R * 0.8);
-    g.font = `bold ${R * 0.24}px Georgia, "Times New Roman", serif`; g.fillText('garden bold', cx, cy + R * 0.78);
+    const im = picture('feint'), r = small ? R * 1.2 : R * 0.9;      // (on the back it stops short of the knuckles, whose bosses would stand up through its eyes)
+    if (!small) cy += R * 0.12;
+    if (!im) return;
+    g.drawImage(im, cx - r, cy - r, r * 2, r * 2);
+    // (its pale green burns out to white in daylight: taken down a little, on the pack only)
+    g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(20,40,20,0.3)'; g.fillRect(cx - r, cy - r, r * 2, r * 2); g.restore();
   },
   // Lawb: lawb.xyz's own lobster on its sea-green check, as a round patch
   lawb(g, cx, cy, R, small) {
@@ -406,7 +417,7 @@ function markTextures(gl) {
     if (key !== 'moss') {
       DRAW[key](g, 256, 256, 232, false);
       // sewn on: a row of stitches just inside its edge, in the pair's own thread
-      if (key === 'feint' || key === 'smiley') { g.strokeStyle = key === 'smiley' ? '#0a0a0a' : css(gl.trim); g.globalAlpha = 0.5; g.lineWidth = 4; g.setLineDash([14, 10]); g.beginPath(); if (key === 'feint') g.roundRect(256 - 232 * 0.91, 256 - 232 * 0.97, 232 * 1.82, 232 * 1.94, 16); else g.arc(256, 256, 232 * 0.95, 0, Math.PI * 2); g.stroke(); }
+      if (key === 'smiley') { g.strokeStyle = '#0a0a0a'; g.globalAlpha = 0.5; g.lineWidth = 4; g.setLineDash([14, 10]); g.beginPath(); g.arc(256, 256, 232 * 0.95, 0, Math.PI * 2); g.stroke(); }
     }
     out[0].needsUpdate = true; out[1].needsUpdate = true;
   };

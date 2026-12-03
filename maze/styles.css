@@ -400,3 +400,15 @@ body.specs[data-mode="playing"] #specs, body.specs[data-mode="found"] #specs, bo
 @keyframes specs-line { from { opacity: 0; transform: translateY(1.2em); } to { opacity: 1; transform: none; } }
 @media (pointer: coarse) { .specs-feed { top: 30%; width: min(40vw, 300px); height: 34%; } }
 @media (pointer: coarse) and (orientation: portrait) { .specs-feed { right: 110px; top: 16%; width: 52vw; height: 26%; } }
+/* the game's name on the start screen: RadMoss over Lost in The Moss */
+.lcd-screen h1 .lcd-over { display: block; font-size: 0.5em; letter-spacing: 0.14em; color: var(--ink2); margin-bottom: 4px; }
+/* gloves in the satchel: a pair he has can be put on; the worn pair has a gold pip */
+#sat .slot.glove { cursor: pointer; }
+#sat .slot.glove:hover { background: rgba(255, 220, 150, 0.08); }
+#sat .slot .worn { position: absolute; right: 2px; top: 2px; width: 4px; height: 4px; background: #ffcf3a; box-shadow: 1px 1px 0 #000; pointer-events: none; }
+
+/* what he works out as he goes: one quiet line, there until he has done the thing */
+#teach { position: fixed; left: 0; right: 0; bottom: calc(max(64px, env(safe-area-inset-bottom)) + 64px); text-align: center; font-size: 14px; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(255,255,255,0.78); text-shadow: 0 1px 6px rgba(0,0,0,0.7); pointer-events: none; opacity: 0; transition: opacity 1.2s ease; z-index: 34; }
+#teach.show { opacity: 1; }
+body.nohud #teach { display: none !important; }
+body.fresh #hud-hint { display: none; }

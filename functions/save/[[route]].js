@@ -145,7 +145,18 @@ export async function onRequest({ request, env, params }) {
       let save;
       try { save = JSON.parse(body); } catch { return json({ error: 'that is not JSON' }, 400); }
       if (!save || typeof save !== 'object' || Array.isArray(save)) return json({ error: 'a save is an object' }, 400);
-      const record = { save, updated: Date.now() };
+      // A write may say which copy it was made from (the `updated` it last read: a header, or `base` in the address
+      // for a closing tab's beacon). If the slot has been written since, this write was made without seeing that, and
+      // is refused with what the slot holds, for the sender to fold in and send again. A write that does not say is
+      // taken as before.
+      const from = request.headers.get('x-save-base') ?? new URL(request.url).searchParams.get('base');
+      let last = 0;
+      if (from !== null && from !== '') {
+        const held = await env.SAVES.get(key, 'json');
+        last = held ? Number(held.updated) || 0 : 0;
+        if (String(last) !== String(from)) return json({ error: 'stale', save: held ? held.save : null, updated: last }, 409);
+      }
+      const record = { save, updated: Math.max(Date.now(), last + 1) };
       await env.SAVES.put(key, JSON.stringify(record));
       return json({ ok: true, updated: record.updated });
     }

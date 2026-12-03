@@ -22,7 +22,7 @@ export class Post {
         uNear: { value: 0.05 }, uFar: { value: 200 },
         uFocus: { value: 2.5 }, uAperture: { value: 0.0022 }, uMaxBlur: { value: quality.high ? 0.009 : 0.005 },
         uRes: { value: new THREE.Vector2(size.x * pr, size.y * pr) },
-        uTime: { value: 0 }, uFlash: { value: 0 }, uBlur: { value: 0 },
+        uTime: { value: 0 }, uFlash: { value: 0 }, uImpact: { value: 0 }, uBlur: { value: 0 },
         // tilt-shift: the lens's plane of focus is tipped, so a band across the middle of the frame is sharp and the
         // picture goes soft toward its top and bottom edges, whatever is there
         uTilt: { value: quality.high ? 0.0085 : 0.005 },
@@ -37,7 +37,7 @@ export class Post {
       fragmentShader: /* glsl */`
         varying vec2 vUv;
         uniform sampler2D tDiffuse, tDepth;
-        uniform float uNear, uFar, uFocus, uAperture, uMaxBlur, uTime, uFlash, uBlur, uGrain, uVignette, uExposure, uNight, uTilt;
+        uniform float uNear, uFar, uFocus, uAperture, uMaxBlur, uTime, uFlash, uImpact, uBlur, uGrain, uVignette, uExposure, uNight, uTilt;
         uniform vec2 uRes;
         uniform float uTrip, uTripT, uTrail; uniform sampler2D tPrev;
         uniform float uTorch, uTorchCos, uFogDensity; uniform vec3 uTorchDir, uTorchPos; uniform vec2 uTan;
@@ -143,6 +143,12 @@ export class Post {
           }
           // the exit flash: the lens flooding with daylight
           col = mix(col, vec3(1.2, 1.15, 1.0), uFlash);
+          // the impact frame: for a frame or two as a blow lands the picture is harder: less colour, more contrast
+          if (uImpact > 0.001) {
+            float li = dot(col, vec3(0.2126, 0.7152, 0.0722));
+            col = mix(vec3(li), col, 1.0 - 0.3 * uImpact);
+            col = max(0.04 + (col - 0.04) * (1.0 + 0.7 * uImpact), 0.0) * (1.0 + 0.2 * uImpact);      // (about a dark grey: the lit things jump, the shade holds)
+          }
           // the camera's gain comes up after dark (and brings the grain with it)
           col = aces(col * uExposure * (1.0 + 0.16 * tr));      // (the pupils wide: everything a little brighter)
           if (tr > 0.001) {

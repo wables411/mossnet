@@ -5,15 +5,15 @@
 // is overhead, the moss curtains and crest tufts, the props the location
 // calls for, and the exit opening.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { WALL } from './maze.js?v=08d9c406';
-import { noise3, fbm3 } from './noise.js?v=08d9c406';
-import { makeMossMaterial, FACE_MARKS } from './materials.js?v=08d9c406';
-import { hangClumpGeometry, MeshBuilder, disp, setCarve, makeLowField, curtainTexture, beardTexture, drapeTexture, vineTexture, grassClumpGeometry, bladeTexture, TUFT_VARIANTS, shaftTexture, glowTexture } from './geometry.js?v=08d9c406';
-import { buildCanopy, buildTrees, buildCaveCeiling, buildVaults, buildLogs, buildBoulders, buildMushrooms, buildPlants, buildStream, buildCushions, buildBoughMoss, buildScans, buildLogWalls, buildTrunkWalls, buildWater, wallSpots } from './props.js?v=08d9c406';
-import { buildWhimsy } from './whimsy.js?v=08d9c406';
-import { mossTypes } from './locations.js?v=08d9c406';
-import { makeCardMaterial, cardDepthMaterial, wind } from './wind.js?v=08d9c406';
-import { Passability } from './passable.js?v=08d9c406';
+import { WALL } from './maze.js?v=fa62bf8c';
+import { noise3, fbm3 } from './noise.js?v=fa62bf8c';
+import { makeMossMaterial, FACE_MARKS } from './materials.js?v=fa62bf8c';
+import { hangClumpGeometry, MeshBuilder, disp, setCarve, makeLowField, curtainTexture, beardTexture, drapeTexture, vineTexture, grassClumpGeometry, bladeTexture, TUFT_VARIANTS, shaftTexture, glowTexture } from './geometry.js?v=fa62bf8c';
+import { buildCanopy, buildTrees, buildCaveCeiling, buildVaults, buildLogs, buildBoulders, buildMushrooms, buildPlants, buildStream, buildCushions, buildBoughMoss, buildScans, buildLogWalls, buildTrunkWalls, buildWater, wallSpots } from './props.js?v=fa62bf8c';
+import { buildWhimsy } from './whimsy.js?v=fa62bf8c';
+import { mossTypes } from './locations.js?v=fa62bf8c';
+import { makeCardMaterial, cardDepthMaterial, wind } from './wind.js?v=fa62bf8c';
+import { Passability } from './passable.js?v=fa62bf8c';
 
 // the photo sets: texture repeats per metre, a tint over the photo, a tint over the moss grown on it
 export const MATERIAL_SPECS = {
@@ -514,7 +514,7 @@ export class World {
       const bark = this.matPair({ ...barkSpec, scale: 1.2, mossScale: 1.2, baseTint: 0x6a5a46 }, { ...diff, mossCover: 0.3, fuzz: 0.5 }, 1, 2, loc.moss, 0, true).solid;
       // the place's stone, for the rock the book waits on where there is no stump scan
       const stoneSpec = MATERIAL_SPECS[(loc.kit && loc.kit.rock) || 'stone'] || MATERIAL_SPECS.stone;
-      const stone = (extras.wantBook || extras.wantTorch || extras.wantCigs || extras.wantSpecs) && !(extras.pedestal && extras.pedestal.pieces.length) ? this.matPair({ ...stoneSpec, mossScale: 0.7 }, { ...diff, mossCover: 0.5, fuzz: 1 }, 1, 2, loc.moss, 0, true).solid : null;
+      const stone = (extras.wantBook || extras.wantTorch || extras.wantCigs || extras.wantSpecs || extras.wantRazor) && !(extras.pedestal && extras.pedestal.pieces.length) ? this.matPair({ ...stoneSpec, mossScale: 0.7 }, { ...diff, mossCover: 0.5, fuzz: 1 }, 1, 2, loc.moss, 0, true).solid : null;
       this.whimsy = buildWhimsy({ ...ctx, spots: wallSpots(ctx) }, { bark, stone });
     }
     if (new URLSearchParams(location.search).get('contact') !== '0') this.contactShade(g, floorY);   // ?contact=0: without, to compare

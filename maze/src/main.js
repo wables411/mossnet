@@ -1,36 +1,37 @@
-// Lost in the Moss (the 3D moss maze): boot, the level flow, the landing page and the HUD.
+// RadMoss: Lost in The Moss (the 3D moss maze): boot, the level flow, the landing page and the HUD.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=08d9c406';
-import { Player, EYE } from './player.js?v=08d9c406';
-import { Canopy, Body } from './shadow.js?v=08d9c406';
-import { World } from './world.js?v=08d9c406';
-import { makeSky } from './sky.js?v=08d9c406';
-import { Post } from './post.js?v=08d9c406';
-import { Particles } from './particles.js?v=08d9c406';
-import { Ambience } from './audio.js?v=08d9c406';
-import { records, fmtTime } from './score.js?v=08d9c406';
-import { Textures, makeStrandTexture } from './materials.js?v=08d9c406';
-import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=08d9c406';
-import { wind } from './wind.js?v=08d9c406';
-import { Shoots } from './shoots.js?v=08d9c406';
-import { Governor } from './governor.js?v=08d9c406';
-import { Models } from './models.js?v=08d9c406';
-import { updateWhimsy } from './whimsy.js?v=08d9c406';
-import { Book, drawBookIcon } from './book.js?v=08d9c406';
-import { Finds, FINDS, FIND_ORDER } from './finds.js?v=08d9c406';
-import { Satchel } from './satchel.js?v=08d9c406';
-import { Flashlight, TORCH_ANGLE } from './torch.js?v=08d9c406';
-import { Hands, POSES, HOLD, LIGHT, MOTION, handFoley } from './hands.js?v=08d9c406';
-import { Handheld, remiliaToken } from './handheld.js?v=08d9c406';
+import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=fa62bf8c';
+import { Player, EYE } from './player.js?v=fa62bf8c';
+import { Canopy, Body } from './shadow.js?v=fa62bf8c';
+import { World } from './world.js?v=fa62bf8c';
+import { makeSky } from './sky.js?v=fa62bf8c';
+import { Post } from './post.js?v=fa62bf8c';
+import { Particles } from './particles.js?v=fa62bf8c';
+import { Ambience } from './audio.js?v=fa62bf8c';
+import { records, fmtTime } from './score.js?v=fa62bf8c';
+import { scentOf } from './scent.js?v=fa62bf8c';
+import { Textures, makeStrandTexture } from './materials.js?v=fa62bf8c';
+import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=fa62bf8c';
+import { wind } from './wind.js?v=fa62bf8c';
+import { Shoots } from './shoots.js?v=fa62bf8c';
+import { Governor } from './governor.js?v=fa62bf8c';
+import { Models } from './models.js?v=fa62bf8c';
+import { updateWhimsy } from './whimsy.js?v=fa62bf8c';
+import { Book, drawBookIcon } from './book.js?v=fa62bf8c';
+import { Finds, FINDS, FIND_ORDER } from './finds.js?v=fa62bf8c';
+import { Satchel } from './satchel.js?v=fa62bf8c';
+import { Flashlight, TORCH_ANGLE } from './torch.js?v=fa62bf8c';
+import { Hands, POSES, HOLD, LIGHT, MOTION, handFoley } from './hands.js?v=fa62bf8c';
+import { Handheld, remiliaToken } from './handheld.js?v=fa62bf8c';
 import { mountReport } from '../report.js?v=4934f950';
-import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=08d9c406';
-import { Cloud } from './cloud.js?v=08d9c406';
-import { gated, guest, kept, rnSession } from './store.js?v=08d9c406';
-import { Specs } from './specs.js?v=08d9c406';
-import { PERKS, readPerks } from './perks.js?v=08d9c406';
-import { Trip } from './trip.js?v=08d9c406';
-import { GLOVES, gloveOf, glovesHeld } from './gloves.js?v=08d9c406';
-import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=08d9c406';
+import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=fa62bf8c';
+import { Cloud } from './cloud.js?v=fa62bf8c';
+import { gated, guest, kept, rnSession } from './store.js?v=fa62bf8c';
+import { Specs } from './specs.js?v=fa62bf8c';
+import { PERKS, readPerks } from './perks.js?v=fa62bf8c';
+import { Trip } from './trip.js?v=fa62bf8c';
+import { GLOVES, gloveOf, glovesHeld, GLOVE_HOLDS } from './gloves.js?v=fa62bf8c';
+import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=fa62bf8c';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -144,8 +145,14 @@ $('#set-clean').addEventListener('change', e => { settings.clean = e.target.chec
 // --- gloves (gloves.js). Which pair he wears is a setting of this device; which pairs there are to choose from is
 // earned: the first, and one for each maze got out of. A pair not earned (a guest, a new device before its account
 // has been read) is not worn, but the choice is kept for when it is.
-const myGloves = () => glovesHeld(records.get());
-function showGloves() { $('#gloves-row').textContent = `gloves \u00b7 ${gloveOf(hands.glove).name.toLowerCase()} \u00b7 ${myGloves().length} of ${GLOVES.length}`; }
+let nftHeld = {};      // what the connected wallets hold, by collection (set by checkPerks)
+const myGloves = () => glovesHeld(records.get(), nftHeld);
+function showGloves() { $('#gloves-row').textContent = `gloves \u00b7 ${gloveOf(hands.glove).name.toLowerCase()} \u00b7 ${myGloves().length} of ${GLOVES.length}`; satchel.render(); }
+function wearGloves(id) {
+  const g = myGloves().find(x => x.id === id); if (!g) return;
+  settings.glove = g.id; hands.setGlove(g.id); applySettings(); showGloves();
+  toast(`gloves \u00b7 ${g.name.toLowerCase()}`);
+}
 function syncGloves() { const g = myGloves().find(x => x.id === settings.glove) || GLOVES[0]; if (hands.glove !== g.id) hands.setGlove(g.id); showGloves(); }
 function nextGloves() {
   const l = myGloves(), g = l[(Math.max(0, l.findIndex(x => x.id === hands.glove)) + 1) % l.length];
@@ -267,7 +274,10 @@ const satchel = new Satchel($, {
     { label: 'All settings', value: 'Open', run: () => { satchel.close(true); setMode('settings'); } },
     { label: 'Report a bug or an idea', value: 'Open', run: () => { satchel.close(true); showNotes(true); } },
   ],
-  perkName: set => (PERKS.find(p => p.set === set) || {}).name || set,
+  // every pair of gloves there is: the ones he has can be put on, the rest say which maze gives them
+  gloves: () => { const mine = myGloves(); return GLOVES.map(g => ({ id: g.id, name: g.name, main: g.main, panel: g.panel, trim: g.trim, held: mine.includes(g), worn: hands.glove === g.id, how: `Get out of maze ${g.need} to unlock${GLOVE_HOLDS[g.mark] ? `, or hold ${GLOVE_HOLDS[g.mark].what} in a connected wallet` : ''}.` })); },
+  onGlove: id => wearGloves(id),
+  perkName: set =>(PERKS.find(p => p.set === set) || {}).name || set,
   // how a thing not yet his is come by: the collection that gives it, and whether it lies somewhere in the mazes
   lockHow: kind => {
     const P = PERKS.find(p => (kind === 'book' ? p.book : p.items.some(i => i.kind === kind))), wild = kind !== 'razor';
@@ -290,6 +300,7 @@ const satchel = new Satchel($, {
 function returnTo(from) { if (from === 'landing') setMode('landing'); else if (from === 'paused') setMode('paused'); else begin(); }
 function openSatchel(from) {
   if (state.mode === 'satchel') return;
+  learnt.bag = true;
   const f = from || (state.mode === 'paused' ? 'paused' : state.mode === 'landing' ? 'landing' : 'playing');
   if (!['playing', 'paused', 'landing'].includes(f)) return;
   setMode('satchel');
@@ -319,8 +330,28 @@ hands.knife.onEvent = (name, move) => {
   if (name === 'cloth') { ambience.cloth(); return; }
   if (name !== 'hit') { ambience.razor(name); return; }
   const hit = focusHit(0, -0.05);
-  if (hit && hit.distance < (move === 'heavy' ? 1.5 : 1.25)) { tapped(hit); touched(hit, 0, innerWidth / 2, innerHeight / 2); state.flash = Math.max(state.flash || 0, 0); }
+  if (hit && hit.distance < (move === 'heavy' ? 1.5 : 1.25)) { tapped(hit); touched(hit, 0, innerWidth / 2, innerHeight / 2);
+    // it has met something: the blade stands still in it for a moment (hitstop), and the picture is hard for a frame
+    hands.knife.stop = move === 'heavy' ? HIT.stopHeavy : HIT.stop; state.impact = Math.max(state.impact || 0, move === 'heavy' ? HIT.frameHeavy : HIT.frame); }
 };
+// what a blow does to the moment: how long the razor stands still in what it met (seconds), how hard the picture is
+// for that frame (0..1), and how fast that goes (1/seconds). strike: the lighter's wheel after dark
+const HIT = { stop: 0.045, stopHeavy: 0.085, frame: 0.5, frameHeavy: 1, strike: 0.4, fade: 22 };
+// A thing asked for a moment too soon (the hands still busy with the last thing) is kept and done as soon as it can
+// be, for `secs` at most; only then is he told it cannot be. One of each kind is kept.
+const asked = new Map();
+function soon(kind, tryIt, no, secs = 0.45) { if (tryIt()) { asked.delete(kind); return; } asked.set(kind, { tryIt, no, t: secs }); }
+function askedTick(dt) { for (const [k, a] of asked) { if (state.mode !== 'playing') { asked.delete(k); continue; } if (a.tryIt()) asked.delete(k); else if ((a.t -= dt) <= 0) { asked.delete(k); if (a.no) a.no(); } } }
+// Walking up to a thing picks it up within its reach; so does having just walked past it a little wide (within
+// GRACE more, and now going away from it)
+const GRACE = 0.3;
+function reached(t) {
+  const d = Math.hypot(player.pos.x - t.pos.x, player.pos.z - t.pos.z), r = t.reach || 0.6;
+  if (d <= r) return true;
+  if (d > r + GRACE) { t.nearest = undefined; return false; }
+  if (t.nearest === undefined || d < t.nearest) { t.nearest = d; return false; }
+  return d > t.nearest + 0.04;
+}
 // (For testing the hands the razor was in the satchel from the start, 2026-11-18. Taken out for the live game
 // 2026-11-19: nothing in the mazes gives one yet, so it is only in satchels that already hold it.)
 // the handheld is his from the start
@@ -343,10 +374,15 @@ function toggleSmoke() {
   const i = satchel.slots.findIndex(s => s && s.kind === 'cigs');
   if (i < 0) { toast('nothing to smoke'); return; }
   if (!satchel.has('lighter')) { toast('nothing to light it with'); return; }
-  if (!hands.set('cig', true)) { toast('hands full'); return; }
-  ambience.cloth();
-  const it = satchel.slots[i]; it.n = (it.n ?? 20) - 1;
-  if (it.n <= 0) { satchel.remove(i); toast('the last one'); } else { satchel.save(); satchel.render(); toast(`${it.n} left in the pack`); }
+  soon('smoke', () => {
+    const i = satchel.slots.findIndex(s => s && s.kind === 'cigs');
+    if (i < 0 || hands.holding('cig')) return true;
+    if (!hands.set('cig', true)) return false;
+    ambience.cloth();
+    const it = satchel.slots[i]; it.n = (it.n ?? 20) - 1;
+    if (it.n <= 0) { satchel.remove(i); toast('the last one'); } else { satchel.save(); satchel.render(); toast(`${it.n} left in the pack`); }
+    return true;
+  }, () => toast('hands full'));
 }
 hands.onStub = () => toast('smoked down to the filter');
 // --- the SmertGlasses (specs.js): V puts them on and takes them off. On, RemiliaNET's chat scrolls up the side of the
@@ -367,15 +403,64 @@ $('#ask-signin').addEventListener('click', () => {
 });
 $('#ask-later').addEventListener('click', () => begin());
 $('#ask-x').addEventListener('click', () => begin());
+// A thing picked up is no longer drawn, but it stays in the place with its lamp turned down to nothing: taking a
+// light out of the scene makes every material in the maze compile again (a third of a second with the picture stopped)
+function putAway(t) { t.group.traverse(o => { if (o.isLight) o.intensity = 0; else if (o.isMesh || o.isSprite || o.isPoints) o.visible = false; }); }
 // walking up to the glasses on their stump picks them up
 function checkSpecs() {
   const t = world.whimsy && world.whimsy.specs;
   if (!t || satchel.has('glasses')) return;
-  if (Math.hypot(player.pos.x - t.pos.x, player.pos.z - t.pos.z) > (t.reach || 0.6)) return;
+  if (!reached(t)) return;
   if (satchel.add({ kind: 'glasses' }) < 0) return;
-  world.group.remove(t.group); world.whimsy.specs = null;
+  putAway(t); world.whimsy.specs = null;
   ambience.pickup(); cloud.touch(true);
   toast(coarse ? 'SmertGlasses' : 'SmertGlasses \u00b7 V to put them on');
+}
+// walking up to the razor on its stump picks it up
+function checkRazor() {
+  const t = world.whimsy && world.whimsy.razor;
+  if (!t || satchel.has('razor')) return;
+  if (!reached(t)) return;
+  if (satchel.add({ kind: 'razor' }) < 0) return;
+  putAway(t); world.whimsy.razor = null;
+  ambience.pickup(); cloud.touch(true);
+  toast(coarse ? 'Barber\'s razor' : 'Barber\'s razor \u00b7 R to draw it');
+}
+// --- What he works out as he goes. He wakes knowing nothing, so nothing is explained up front: one quiet line
+// comes when a thing first matters and stays until he has done it (or 40 s), then never again on this machine.
+// Someone who has already got out of a maze is not told anything.
+const TAUGHT = 'moss-maze-taught-v1';
+const taught = (() => { try { return JSON.parse(localStorage.getItem(TAUGHT) || '{}'); } catch { return {}; } })();
+const learnt = { walked: 0, touched: false, bag: false, hurried: false };
+const LESSONS = [
+  { id: 'walk', text: coarse ? 'left thumb walks \u00b7 drag to look' : 'W A S D to walk \u00b7 mouse to look', when: () => true, done: () => learnt.walked > 3 },
+  { id: 'goal', text: 'find the way out', when: () => learnt.walked > 3, done: () => lessonT > 6 },
+  { id: 'touch', text: coarse ? 'tap the moss to touch it' : 'click the moss to touch it', when: () => learnt.walked > 9, done: () => learnt.touched },
+  { id: 'bag', text: coarse ? 'what you find goes in the satchel' : 'I opens the satchel', when: () => satchel.slots.some(s => s && s.kind !== 'device'), done: () => learnt.bag || (coarse && lessonT > 6) },
+  { id: 'hurry', text: 'hold shift to hurry', when: () => !coarse && learnt.walked > 45, done: () => learnt.hurried },
+  { id: 'device', text: 'T takes out the handheld', when: () => !coarse && state.runTime > 90, done: () => hands.holding('device') },
+];
+let lesson = null, lessonT = 0;
+const keepTaught = () => { try { localStorage.setItem(TAUGHT, JSON.stringify(taught)); } catch { /* storage blocked */ } };
+function teach(dt) {
+  const el = $('#teach');
+  if (!teach.asked) { teach.asked = true; if (Object.keys(records.get().fastest || {}).length) { for (const l of LESSONS) taught[l.id] = 1; keepTaught(); } }
+  document.body.classList.toggle('fresh', !taught.goal);      // (until he has been told it in its turn, the display's own "find the way out" waits)
+  if (state.mode !== 'playing' || state.gallery || state.replay) { el.classList.remove('show'); return; }
+  const sp = Math.hypot(player.vel.x, player.vel.z);
+  learnt.walked += sp * dt; if (sp > player.walk * 1.25) learnt.hurried = true;
+  lessonT += dt;
+  if (lesson) {
+    if (lesson.done() || lessonT > 40) { taught[lesson.id] = 1; keepTaught(); lesson = null; lessonT = 0; el.classList.remove('show'); }
+    else el.classList.add('show');
+    return;
+  }
+  if (lessonT < 2) return;      // a breath between one and the next
+  const next = LESSONS.find(l => !taught[l.id] && l.when());
+  if (!next) return;
+  lessonT = 0;
+  if (next.id !== 'goal' && next.done()) { taught[next.id] = 1; keepTaught(); return; }      // he has found it out for himself
+  lesson = next; el.textContent = next.text;
 }
 // the phone's buttons for what the keys do: each shows only when it has something to do
 const acts = { specs: $('#act-specs'), razor: $('#act-razor'), heavy: $('#act-heavy'), inspect: $('#act-inspect'), torch: $('#act-torch'), smoke: $('#act-smoke'), device: $('#act-device'), page: $('#act-page'), write: $('#act-write'), snap: $('#act-snap') };
@@ -400,12 +485,12 @@ function showActs() {
   acts.snap.classList.toggle('on', true);
   acts.specs.classList.toggle('on', satchel.has('glasses')); acts.specs.classList.toggle('lit', specs.on);
 }
-hands.onStrike = () => ambience.lighter();
+hands.onStrike = () => { ambience.lighter(); state.impact = Math.max(state.impact || 0, HIT.strike * (state.night || 0)); };
 // the lighter by itself: flipped open, struck, held alight, snapped shut (hands.js flick). Z, or the lighter in the satchel
 function flickLighter() {
   if (!satchel.has('lighter')) { toast('no lighter'); return; }
   if (hands.fidget || hands.lightUp) return;
-  if (!hands.flick()) toast('hands full');
+  soon('flick', () => hands.flick(), () => toast('hands full'));
 }
 // --- the magic mushroom (trip.js): one grows somewhere in each maze from the second on; walking up to it picks it,
 // and it stays in the satchel until it is eaten
@@ -413,11 +498,11 @@ const trip = new Trip(), FOV0 = camera.fov;
 function checkShroom() {
   const t = world.whimsy && world.whimsy.shroom;
   if (!t) return;
-  if (Math.hypot(player.pos.x - t.pos.x, player.pos.z - t.pos.z) > (t.reach || 0.6)) return;
+  if (!reached(t)) return;
   const i = satchel.slots.findIndex(s => s && s.kind === 'shroom');
   if (i >= 0) { satchel.slots[i].n = (satchel.slots[i].n ?? 1) + 1; satchel.save(); satchel.render(); }
   else if (satchel.add({ kind: 'shroom', n: 1 }) < 0) return;
-  world.group.remove(t.group); world.whimsy.shroom = null;
+  putAway(t); world.whimsy.shroom = null;
   ambience.pickup(); ambience.foleyPlay('root', null, 0.5);
   toast('Magic mushroom \u00b7 eat it from the satchel');
 }
@@ -441,10 +526,10 @@ handheld.onKey = () => ambience.keyBlip();
 function checkCigs() {
   const t = world.whimsy && world.whimsy.cigs;
   if (!t || satchel.has('cigs')) return;
-  if (Math.hypot(player.pos.x - t.pos.x, player.pos.z - t.pos.z) > (t.reach || 0.6)) return;
+  if (!reached(t)) return;
   if (satchel.add({ kind: 'cigs', n: 20 }) < 0) return;
   if (!satchel.has('lighter')) satchel.add({ kind: 'lighter' });   // the lighter lies with the pack
-  world.group.remove(t.group); world.whimsy.cigs = null;
+  putAway(t); world.whimsy.cigs = null;
   ambience.pickup();
   toast(coarse ? 'Cigawrettes and a lighter' : 'Cigawrettes and a lighter · C to smoke');
 }
@@ -476,25 +561,32 @@ function toast(text) { if (satchel.isOpen) { satchel.say(text); return; }      /
 function checkTorch() {
   const t = world.whimsy && world.whimsy.torch;
   if (!t || satchel.has('torch')) return;
-  if (Math.hypot(player.pos.x - t.pos.x, player.pos.z - t.pos.z) > (t.reach || 0.6)) return;
+  if (!reached(t)) return;
   satchel.add({ kind: 'torch' });
-  world.group.remove(t.group); world.whimsy.torch = null;
+  putAway(t); world.whimsy.torch = null;
   torch.setLevel(true, state.night); state.torchOn = torch.on;
   ambience.pickup();
-  toast('Hand torch');
+  toast(coarse ? 'Hand torch' : 'Hand torch \u00b7 F switches it');
 }
 function checkBook() {
   const b = world.whimsy && world.whimsy.book;
   if (!b || book.found) return;
-  if (Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) > (b.reach || 0.6)) return;
+  if (!reached(b)) return;
   book.find();
-  world.group.remove(b.group); world.whimsy.book = null;
+  putAway(b); world.whimsy.book = null;
   document.body.classList.add('hasbook');
   satchel.sync(book);
   ambience.pickup();
-  toast('Book and Quill');
+  toast(coarse ? 'Book and Quill' : 'Book and Quill \u00b7 J opens it');
 }
 const whimsyHooks = {
+  // the one who leads the way is off down the hallway in a streak of light: the picture catches it for a frame, and
+  // there is the small sound of it going
+  warp: pos => {
+    const d = Math.hypot(pos.x - player.pos.x, pos.z - player.pos.z); if (d > 16) return;
+    state.impact = Math.max(state.impact || 0, 0.55 * (1 - d / 16));
+    if (ambience.started && !ambience.muted) { const t = ambience.ctx.currentTime, g = 0.022 * (1 - d / 16); ambience.tone('sine', 380, 2400, t, 0.2, g, ambience.master); ambience.tone('sine', 2400, 1100, t + 0.18, 0.35, g * 0.5, ambience.verbIn || ambience.master); }
+  },
   frogHop: (x, z) => { if (player.pos.distanceTo(new THREE.Vector3(x, player.pos.y, z)) < 6) ambience.frogHop(false); },
   frogLand: (x, z) => { if (world.inWater(x, z)) ambience.frogHop(true); },
   // the animal bolts: hooves or pads and the brush it goes through, from its side; a sika barks first now and then
@@ -597,19 +689,43 @@ function foundFind(f) {
 // for a wall of logs, bark for a trunk or anything else standing.
 // Is it moss there? Asked of the picture itself: the frame is drawn once more without the hands and the colour
 // under the finger is read. Green is moss (or a leaf); anything else is the bare thing.
+// Whether the spot under a point of the screen is moss green. Read from the picture as it was last drawn (the world
+// before the lens and the grade, kept by post.js), which costs nothing; it used to draw the whole picture a second
+// time for this, a frame's worth of standing still on every touch and every cut that landed. The hands are in that
+// picture too, marked by an alpha of nothing: those pixels are passed over, and if the hands cover the whole spot
+// the picture is drawn once more without them, as before.
+const greenPx = new Uint16Array(4 * 49);
+function greenSums(sx, sy) {
+  if (post.stale) return null;
+  const rt = post.rt, r = renderer.domElement.getBoundingClientRect();
+  const x = Math.round((sx - r.left) / r.width * rt.width), y = Math.round((1 - (sy - r.top) / r.height) * rt.height);
+  if (x < 3 || y < 3 || x > rt.width - 4 || y > rt.height - 4) return null;
+  renderer.readRenderTargetPixels(rt, x - 3, y - 3, 7, 7, greenPx);
+  let R = 0, G = 0, B = 0, n = 0;
+  for (let i = 0; i < greenPx.length; i += 4) { if (greenPx[i + 3] === 0) continue; R += THREE.DataUtils.fromHalfFloat(greenPx[i]); G += THREE.DataUtils.fromHalfFloat(greenPx[i + 1]); B += THREE.DataUtils.fromHalfFloat(greenPx[i + 2]); n++; }
+  return n >= 6 ? [R, G, B, n] : null;
+}
+function looksGreenDrawn(sx, sy) {
+  renderer.setRenderTarget(null);
+  post.render(scene, camera, performance.now() / 1000, null);
+  const gl = renderer.getContext(), r = renderer.domElement.getBoundingClientRect();
+  const x = Math.round((sx - r.left) / r.width * gl.drawingBufferWidth), y = Math.round((1 - (sy - r.top) / r.height) * gl.drawingBufferHeight);
+  const px = new Uint8Array(4 * 49); gl.readPixels(Math.max(0, x - 3), Math.max(0, y - 3), 7, 7, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let R = 0, G = 0, B = 0; for (let i = 0; i < px.length; i += 4) { R += px[i]; G += px[i + 1]; B += px[i + 2]; }
+  return [R, G, B];
+}
+const GREEN = { r: 1.3, b: 1.55, lr: 1.45, lb: 2.8 };      // drawn picture: green over red, over blue (measured: moss about 1.4-1.6 and 1.7-2.1, rock under this green light 1.2 and 1.3); lr, lb: the same for the undrawn one
 function looksGreen(sx, sy) {
   try {
-    renderer.setRenderTarget(null);
-    post.render(scene, camera, performance.now() / 1000, null);
-    const gl = renderer.getContext(), r = renderer.domElement.getBoundingClientRect();
-    const x = Math.round((sx - r.left) / r.width * gl.drawingBufferWidth), y = Math.round((1 - (sy - r.top) / r.height) * gl.drawingBufferHeight);
-    const px = new Uint8Array(4 * 49); gl.readPixels(Math.max(0, x - 3), Math.max(0, y - 3), 7, 7, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    let R = 0, G = 0, B = 0; for (let i = 0; i < px.length; i += 4) { R += px[i]; G += px[i + 1]; B += px[i + 2]; }
-    return G > R * 1.3 && G > B * 1.55;   // (measured: moss is about 1.4-1.6 and 1.7-2.1, the rock under this green light 1.2 and 1.3)
+    const q = greenSums(sx, sy);
+    if (q) return q[1] > q[0] * GREEN.lr && q[1] > q[2] * GREEN.lb;
+    const d = looksGreenDrawn(sx, sy);
+    return d[1] > d[0] * GREEN.r && d[1] > d[2] * GREEN.b;
   } catch { return false; }
 }
 function touched(hit, nx = 0, sx = innerWidth / 2, sy = innerHeight / 2) {
   if (hit.distance > 2.6) return;   // (the ground at the walker's own feet is 1.7 m from the eye)
+  learnt.touched = true;
   const w = world, pt = hit.point, mat = hit.object.material;
   const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
   const green = looksGreen(sx, sy), up = n.y > 0.75;
@@ -681,9 +797,11 @@ async function newLevel(level, o = {}) {
   const wantBook = !G && level === 1 && !book.found, wantTorch = !G && level === 2 && !satchel.has('torch');
   const wantCigs = !G && level >= 3 && !satchel.has('cigs') && !!hands.pack;
   const wantSpecs = !G && loc.id === 'williamson' && !satchel.has('glasses');
+  const wantRazor = !G && level >= 4 && !satchel.has('razor') && !!hands.razorWorld;      // the barber's razor, from the fourth maze on until it is his
   const wantShroom = !G && level >= 2;      // a magic mushroom grows somewhere in every maze after the first      // the SmertGlasses wait in the tunnels
-  const [scans, pedestal] = await Promise.all([models.loadAll(modelsFor(loc)), wantBook || wantTorch || wantCigs || wantSpecs ? models.load('tree_stump_01') : null, textures.ensure(neededTextures(loc))]);
-  world.build(state.maze, state.diff, rng, loc, weather, scans, { wantBook, wantTorch, wantCigs, wantSpecs, wantShroom, cigPack: hands.pack, cigLighter: hands.lighterWorld, pedestal });
+  const [scans, pedestal] = await Promise.all([models.loadAll(modelsFor(loc)), wantBook || wantTorch || wantCigs || wantSpecs || wantRazor ? models.load('tree_stump_01') : null, textures.ensure(neededTextures(loc))]);
+  world.build(state.maze, state.diff, rng, loc, weather, scans, { wantBook, wantTorch, wantCigs, wantSpecs, wantRazor, wantShroom, cigPack: hands.pack, cigLighter: hands.lighterWorld, razor: hands.razorWorld, pedestal });
+  particles.setFlow(G ? null : scentOf(state.maze, state.diff.cell));      // the spores drift toward the way out
   beetles.clear(); world._bugOthers = null;      // (again: nothing from the old place's walls)
   // the leaves overhead cast the flecks now, so the materials stop painting them; under cloud the shadows go soft
   canopy.setPlace(loc);
@@ -755,7 +873,18 @@ function setMode(m) {
   let n = 0;
   textures.onProgress = () => { $('#load').textContent = `loading the first place ${++n}`; };
   $('#load').textContent = 'loading the first place';
-  try { await newLevel(startLevel); } catch (err) { console.error(err); $('#load').textContent = 'the first place would not load'; return; }
+  // (a file that did not come, a moment with no network: it is tried again by itself, and after that at a click)
+  let tries = 0;
+  for (;;) {
+    try { await newLevel(startLevel); break; }
+    catch (err) {
+      console.error(err);
+      if (++tries < 3) { $('#load').textContent = 'the first place would not load \u00b7 trying again'; await new Promise(r => setTimeout(r, 1500 * tries)); continue; }
+      $('#load').textContent = 'the first place would not load \u00b7 click here to try again'; $('#load').style.cursor = 'pointer';
+      await new Promise(r => $('#load').addEventListener('click', r, { once: true }));
+      $('#load').style.cursor = ''; $('#load').textContent = 'loading the first place'; tries = 0;
+    }
+  }
   textures.onProgress = null;   // later places load quietly: the count is only for the first
   $('#load').textContent = '';
   $('#enter').disabled = false; $('#gallery-open').disabled = false;
@@ -839,7 +968,7 @@ function givePerk(P) {
   if (P.book && !book.found) {
     book.state.found = true; book.state.perk = P.set; book.save(); satchel.sync(book); n++;
     document.body.classList.add('hasbook');
-    const b = world.whimsy && world.whimsy.book; if (b) { world.group.remove(b.group); world.whimsy.book = null; }      // the one on the stump is not needed now
+    const b = world.whimsy && world.whimsy.book; if (b) { putAway(b); world.whimsy.book = null; }      // the one on the stump is not needed now
   }
   if (n && P.items.some(i => i.kind === 'torch')) { torch.setLevel(true, state.night || 0); state.torchOn = torch.on; }
   return n;
@@ -871,6 +1000,11 @@ async function checkPerks() {
     if ((perks.held[P.set] || 0) > 0) { if (givePerk(P)) gave.push(P); }
     else if (!perks.unread.includes(P.set)) takePerk(P);
   }
+  // the pairs of gloves a held collection gives (a collection whose chain did not answer stays as it was)
+  const before = myGloves().length, now = {};
+  for (const k of Object.keys(GLOVE_HOLDS)) { const set = GLOVE_HOLDS[k].set; now[set] = perks.unread.includes(set) ? nftHeld[set] || 0 : perks.held[set] || 0; }
+  nftHeld = now; syncGloves();
+  if (myGloves().length > before && state.mode === 'landing' && !gave.length) menuSay(`gloves unlocked by what your wallet holds \u00b7 ${myGloves().length} of ${GLOVES.length} pairs`);
   if (gave.length && state.mode === 'landing') menuSay(`in your satchel \u00b7 ${gave.map(P => P.gives).join(' \u00b7 ')}`);
 }
 function showRecords() {
@@ -1082,7 +1216,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyZ' && !e.repeat && state.mode === 'playing') flickLighter();
   if (e.code === 'KeyV' && !e.repeat && state.mode === 'playing') toggleSpecs();
   if (e.code === 'KeyR' && !e.repeat && state.mode === 'playing') toggleRazor();
-  if (e.code === 'KeyG' && !e.repeat && state.mode === 'playing') { if (hands.knife.out) hands.knife.ask('inspect'); else if (!hands.inspect() && !hands.look) toast('hands full'); }   // G: look at the razor, or with empty hands at his gloves
+  if (e.code === 'KeyG' && !e.repeat && state.mode === 'playing') { if (hands.knife.out) hands.knife.ask('inspect'); else if (!hands.look) soon('look', () => hands.inspect(), () => toast('hands full')); }   // G: look at the razor, or with empty hands at his gloves
   if (e.code === 'Enter' && state.mode === 'playing' && hands.holding('device')) { e.preventDefault(); handheld.type(true); }
   if (state.mode === 'playing' && hands.holding('device')) {
     // with the handheld out the arrows are its own: left and right turn the page (tab too), up and down scroll. W A S D still walk
@@ -1112,6 +1246,20 @@ player.stepTrigger = brisk => {
 };
 addEventListener('pagehide', () => { if (state.runTime > 5 && !state.gallery && !state.replay) records.runEnded(state.runTime); });
 
+// --- the picture lost: a graphics driver that restarts, a laptop that changes card, a phone that takes the memory
+// back. The browser hands the picture back if it is asked to; until then the walk is paused where it stands, and
+// when it is back everything is drawn again as it was.
+renderer.domElement.addEventListener('webglcontextlost', e => {
+  e.preventDefault();
+  state.lostPicture = true;
+  if (state.mode === 'playing') { if (player.locked) document.exitPointerLock(); setMode('paused'); }
+  toast('the picture was lost \u00b7 bringing it back');
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  state.lostPicture = false;
+  post.stale = true; sun.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true;
+  toast('the picture is back');
+});
 // --- resize
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
@@ -1157,6 +1305,7 @@ let landingYaw = 0;
 const schedule = params.get('tick') === 'timer' ? f => setTimeout(f, 16) : f => requestAnimationFrame(f);
 function frame() {
   schedule(frame);
+  if (state.lostPicture) return;      // (nothing can be drawn until the browser hands the picture back)
   const now = performance.now() / 1000;
   const rawDt = now - state.lastT;
   let dt = Math.min(0.05, rawDt); state.lastT = now;
@@ -1208,7 +1357,8 @@ function frame() {
   updateWhimsy(world.whimsy, dt, player, now, whimsyHooks);
   beetles.update(dt, now, player, playing && player.lie < 0.02);
   if (playing && (shadowFrame & 7) === 0) checkFind();
-  if (playing) { checkBook(); checkTorch(); checkCigs(); checkSpecs(); checkShroom(); }
+  if (playing) { checkBook(); checkTorch(); checkCigs(); checkSpecs(); checkRazor(); checkShroom(); }
+  teach(dt);
   if (playing && (state.walkT = (state.walkT || 0) + dt) > 5) { state.walkT = 0; saveWalk(); }      // where he is, every few seconds (to this browser only)
   if (coarse && (shadowFrame & 15) === 0) showActs();
   if (state.mode === 'leaving') { state.lieT = Math.min(1, (state.lieT || 0) + dt / 2.6); player.lie = state.lieT; }
@@ -1225,6 +1375,7 @@ function frame() {
   if (hands.right !== 'razor' && torch.lit !== hands.holding('torch')) hands.set('torch', torch.lit);
   camera.updateMatrixWorld();
   hands.light(hemi, sun, state.night || 0, torch.level);
+  askedTick(dt);
   hands.update(dt, player, (playing || state.mode === 'found' || state.mode === 'paused' || state.mode === 'settings' || state.mode === 'ask') && player.lie < 0.02, scene.fog.color, Math.min(1, 0.25 + hemi.intensity * 0.6));
   handheld.tick(dt); specs.tick(playing ? dt : 0);
   // the light is the torch's own: out of its lens, the way it points (the eye's own way while the hand is coming up)
@@ -1243,6 +1394,8 @@ function frame() {
   post.mat.uniforms.uBlur.value = racking + (state.mode === 'waking' ? (state.wakeBlur || 0) : state.mode === 'landing' ? 0.004 : state.mode === 'paused' || state.mode === 'book' || state.mode === 'satchel' || state.mode === 'ask' ? 0.006 : 0);
   state.flash += ((state.flashTarget || 0) - state.flash) * (1 - Math.exp(-dt * 3));
   post.mat.uniforms.uFlash.value = state.flash;
+  post.mat.uniforms.uImpact.value = state.impact || 0;      // (whole in the frame it lands in, then gone quickly)
+  state.impact = (state.impact || 0) * Math.exp(-dt * HIT.fade); if (state.impact < 0.01) state.impact = 0;
   // the mushroom: its strength to the picture and the sound; the lens opens and closes and the head sways a little
   if (trip.on && state.mode === 'landing') trip.stop();
   { const tk = trip.update(playing || state.mode === 'found' ? dt : 0); post.trip = tk; post.tripT = trip.clock; ambience.setTrip(tk);
@@ -1275,4 +1428,4 @@ cloud.start().finally(() => checkPerks());
 frame();
 
 // debug handle
-window.MM = { trip, eatShroom, flickLighter, checkShroom, frame, state, player, world, scene, renderer, newLevel, setMode, post, quality, particles, sun, hemi, shoots, governor, textures, models, book, finds, ambience, tapped, foundFind, openBook, satchel, openSatchel, torch, toggleTorch, canopy, body, hands, handheld, toggleSmoke, toggleDevice, toggleRazor, POSES, HOLD, LIGHT, MOTION, snap, cameraShot, cloud, gallery, enterGallery, beetles, showBug, caughtBug, specs, toggleSpecs, perks, checkPerks, continueWalk, replay, saveWalk, readWalk, nextGloves, GLOVES, settings, doors, guest };
+window.MM = { looksGreen, trip, eatShroom, flickLighter, checkShroom, frame, state, player, world, scene, renderer, newLevel, setMode, post, quality, particles, sun, hemi, shoots, governor, textures, models, book, finds, ambience, tapped, foundFind, openBook, satchel, openSatchel, torch, toggleTorch, canopy, body, hands, handheld, toggleSmoke, toggleDevice, toggleRazor, POSES, HOLD, LIGHT, MOTION, snap, cameraShot, cloud, gallery, enterGallery, beetles, showBug, caughtBug, specs, toggleSpecs, perks, checkPerks, continueWalk, replay, saveWalk, readWalk, nextGloves, GLOVES, settings, doors, guest };

@@ -9,7 +9,7 @@
 
 // The close layer over all this (sound placed in space round the head, the hands, touch, stillness, the one
 // scale of each place) is asmr.js, which adds its methods to the class below.
-import { installAsmr } from './asmr.js?v=08d9c406';
+import { installAsmr } from './asmr.js?v=fa62bf8c';
 
 // field recordings (CC0 / public domain, see README): beds that loop, and calls
 const CLIPS = {
@@ -21,6 +21,20 @@ const CLIPS = {
 // footfalls and small sounds of the forest floor, recorded (Forest Floor Foley Vol. 1 by Benjamin Kirk, see README):
 // a handful of takes of each, laid over the synthesis below
 const FOLEY = { leaf: 8, path: 6, gravel: 8, grass: 5, wood: 4, twig: 6, root: 4, rustle: 4, cone: 2 };
+
+// footsteps: how loud the recorded take of each ground is (a take is evened first: see loadFoley), the splash of
+// water, the small synthesised detail, and one number over all of it
+const STEP = { vol: 0.35, wet: 0.55, dry: 0.5, rock: 0.45, mud: 9, water: 2.6, detail: 0.5 };
+
+// what to multiply a recorded take by so it is as loud as any other take: by the loudest quarter of a second in
+// its first 0.4 s (the part of it a step plays)
+function evenGain(b) {
+  const d = b.getChannelData(0).subarray(0, Math.floor(b.sampleRate * 0.4)), w = Math.floor(b.sampleRate * 0.25), hop = Math.floor(w / 4);
+  let best = 0;
+  for (let i = 0; i + w <= d.length || i === 0; i += hop) { let e = 0; const end = Math.min(d.length, i + w); for (let j = i; j < end; j++) e += d[j] * d[j]; best = Math.max(best, e / w); }
+  const rms = Math.sqrt(best);
+  return rms > 1e-4 ? Math.max(0.3, Math.min(3, 0.07 / rms)) : 1;
+}
 
 export class Ambience {
   constructor() { this.ctx = null; this.master = null; this.started = false; this.muted = false; this.profile = null; this.ground = 'wet'; this.clips = new Map(); this.beds = {}; }
@@ -35,17 +49,23 @@ export class Ambience {
   // the recorded takes, fetched once the sound is on; until one has come the synthesis stands alone
   loadFoley() {
     this.foley = {};
-    for (const [name, n] of Object.entries(FOLEY)) { this.foley[name] = []; for (let i = 1; i <= n; i++) this.clip(`audio/foley/${name}${i}.mp3`).then(b => { if (b) this.foley[name].push(b); }); }
+    for (const [name, n] of Object.entries(FOLEY)) { this.foley[name] = []; for (let i = 1; i <= n; i++) this.clip(`audio/foley/${name}${i}.mp3`).then(b => { if (b) { b.even = evenGain(b); this.foley[name].push(b); } }); }
   }
   // one take of a kind, never the same one twice running; returns false if none has come yet
-  foleyPlay(name, dest, gain = 0.5, rate = 1, when = 0) {
+  // o.even: the takes of a kind are brought to one loudness (they were recorded 10 dB apart); o.len: no longer than
+  // this, faded out (some takes are two movements); o.lowpass: duller
+  foleyPlay(name, dest, gain = 0.5, rate = 1, when = 0, o = {}) {
     const list = this.foley && this.foley[name]; if (!this.started || !list || !list.length) return false;
     this.foleyLast = this.foleyLast || {};
     let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === this.foleyLast[name]) i = (i + 1) % list.length;
     this.foleyLast[name] = i;
     const s = this.ctx.createBufferSource(); s.buffer = list[i]; s.playbackRate.value = rate;
-    const g = this.ctx.createGain(); g.gain.value = gain;
-    s.connect(g).connect(dest || this.master); s.start(this.ctx.currentTime + when);
+    const t = this.ctx.currentTime + when, g = this.ctx.createGain(), lvl = gain * (o.even ? list[i].even || 1 : 1); g.gain.value = lvl;
+    if (o.len && list[i].duration / rate > o.len) { g.gain.setValueAtTime(lvl, t + o.len * 0.6); g.gain.linearRampToValueAtTime(0, t + o.len); }
+    let head = s;
+    if (o.lowpass) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lowpass; f.Q.value = 0.5; s.connect(f); head = f; }
+    head.connect(g).connect(dest || this.master); s.start(t);
+    if (o.len) s.stop(t + o.len + 0.02);
     return true;
   }
   // the mushroom (trip.js): an echo on everything and a low hum under it, by how strong it is
@@ -500,7 +520,8 @@ export class Ambience {
   step(brisk = 0, ground = this.ground, depth = 0) {
     if (!this.started) return;
     const ctx = this.ctx, now = ctx.currentTime;
-    const lvl = 0.85 + Math.random() * 0.3;   // the whole step a little louder or softer
+    const r = Math.random;
+    const lvl = (0.92 + r() * 0.16) * (1 + 0.25 * Math.min(1, brisk));   // a step a little louder or softer than the last; firmer at a hurry
     this.foot = -this.foot;
     const under = this.asmr ? this.by(this.foot * 22, -64, 1.5, { near: false, verb: 0.25 }) : this.master;
     const burst = (rate, type, f0, f1, q, t0, dur, gain, dest = under) => {
@@ -510,60 +531,61 @@ export class Ambience {
       s.connect(f).connect(g).connect(dest); s.start(t0, Math.random() * 3); s.stop(t0 + dur + 0.1);
       return g;
     };
-    const r = Math.random;
     const last = this.lastStep[ground] ?? -1;
     const nVar = 3;
     let v = Math.floor(r() * nVar); if (v === last) v = (v + 1 + Math.floor(r() * (nVar - 1))) % nVar;
     this.lastStep[ground] = v;
-    // a tread for everything but water: the heel's thud
-    const thud = (f0, dur, gain) => burst(0.5 + r() * 0.3, 'lowpass', f0 + r() * 150, 120, 0.7, now, dur, gain + 0.3 * brisk);
-    // where there is a recording of that ground it is the step: a real foot on real leaves or gravel, over a soft
-    // heel. Now and then a twig goes under it, or (rarely) a cone. Moss keeps its own soft synthesis, with grass over it.
-    const rate = 0.93 + r() * 0.14, loud = lvl * (1 + 0.35 * brisk);
-    if (ground === 'dry' && this.foleyPlay(r() < 0.6 ? 'leaf' : 'path', under, 0.62 * loud, rate)) {
-      thud(420, 0.1, 0.2);
-      if (r() < 0.07) this.foleyPlay(r() < 0.8 ? 'twig' : 'cone', under, 0.4 * loud, rate, 0.03);
-      return;
-    }
-    if (ground === 'rock' && this.foleyPlay('gravel', under, 0.5 * loud, rate)) { thud(360, 0.08, 0.2); return; }
-    if (ground === 'wet') this.foleyPlay('grass', under, 0.22 * loud, rate * 0.92);
+    // the weight coming down: a short dull press, much the same every step (a band of noise wide enough that one
+    // step's is as loud as the next's), under whatever the ground itself says
+    const press = (f, dur, gain) => burst(1, 'bandpass', f * (0.93 + r() * 0.14), f * 0.6, 0.8, now, dur, gain);
+    // the small detail over it (a give, a tick, a scrape), quiet
+    const D = STEP.detail;
+    const rate = 0.95 + r() * 0.1;
+    const take = (name, gain, len, lowpass) => this.foleyPlay(name, under, gain * lvl * STEP.vol, rate, 0, { even: true, len, lowpass });
     switch (ground) {
       case 'dry':
-        thud(480, 0.11, 0.42);
-        if (v === 0) { burst(1.8 + r(), 'highpass', 1800 + r() * 800, 1800, 0.5, now + 0.005, 0.07 + r() * 0.04, 0.09); burst(2.2 + r(), 'highpass', 3000, 3000, 0.5, now + 0.04, 0.05, 0.05); }   // the crunch of leaf litter
-        else if (v === 1) { for (let i = 0; i < 4; i++) burst(2 + r(), 'highpass', 2200 + r() * 1500, 2000, 0.8, now + 0.01 + i * 0.022, 0.025, 0.05); }   // twigs and dry leaves breaking
-        else { burst(1.2 + r(), 'bandpass', 1200 + r() * 600, 700, 1.0, now + 0.03, 0.14, 0.05); }   // a scuff
+        // a real foot on real leaves or path where the recording has come; now and then a twig goes under it
+        if (take(r() < 0.6 ? 'leaf' : 'path', STEP.dry, 0.4, 7000)) { press(250, 0.09, 0.05 * STEP.vol); if (r() < 0.05) this.foleyPlay(r() < 0.8 ? 'twig' : 'cone', under, 0.5 * STEP.dry * lvl * STEP.vol, rate, 0.03, { even: true, len: 0.4 }); return; }
+        press(260, 0.1, 0.16 * STEP.vol);
+        if (v === 0) { burst(1.8 + r(), 'highpass', 1800 + r() * 800, 1800, 0.5, now + 0.005, 0.07 + r() * 0.04, 0.09 * D); burst(2.2 + r(), 'highpass', 3000, 3000, 0.5, now + 0.04, 0.05, 0.05 * D); }   // the crunch of leaf litter
+        else if (v === 1) { for (let i = 0; i < 4; i++) burst(2 + r(), 'highpass', 2200 + r() * 1500, 2000, 0.8, now + 0.01 + i * 0.022, 0.025, 0.05 * D); }   // twigs and dry leaves breaking
+        else { burst(1.2 + r(), 'bandpass', 1200 + r() * 600, 700, 1.0, now + 0.03, 0.14, 0.05 * D); }   // a scuff
         break;
       case 'rock':
-        thud(380, 0.09, 0.33);
-        if (v === 0) { burst(2.5 + r(), 'bandpass', 2600 + r() * 2000, 2200, 2.5, now, 0.03, 0.14); burst(1.5, 'bandpass', 900, 700, 1.5, now + 0.012, 0.05, 0.05); }   // the click of a boot on stone
-        else if (v === 1) { for (let i = 0; i < 5 + Math.floor(r() * 4); i++) burst(2 + r() * 1.5, 'bandpass', 2000 + r() * 2500, 1800, 3, now + 0.02 + i * (0.018 + r() * 0.02), 0.03, 0.07); }   // gravel skittering
-        else { burst(1.8 + r(), 'bandpass', 1500 + r() * 800, 900, 1.2, now + 0.01, 0.12, 0.06); }   // a grit scrape
+        if (take('gravel', STEP.rock, 0.36, 8000)) { press(300, 0.07, 0.05 * STEP.vol); return; }
+        press(300, 0.08, 0.14 * STEP.vol);
+        if (v === 0) { burst(2.5 + r(), 'bandpass', 2600 + r() * 2000, 2200, 2.5, now, 0.03, 0.14 * D); burst(1.5, 'bandpass', 900, 700, 1.5, now + 0.012, 0.05, 0.05 * D); }   // the click of a boot on stone
+        else if (v === 1) { for (let i = 0; i < 5 + Math.floor(r() * 4); i++) burst(2 + r() * 1.5, 'bandpass', 2000 + r() * 2500, 1800, 3, now + 0.02 + i * (0.018 + r() * 0.02), 0.03, 0.07 * D); }   // gravel skittering
+        else { burst(1.8 + r(), 'bandpass', 1500 + r() * 800, 900, 1.2, now + 0.01, 0.12, 0.06 * D); }   // a grit scrape
         break;
-      case 'mud':
-        thud(300, 0.16, 0.48);
-        if (v === 0) { burst(1.2 + r() * 0.8, 'bandpass', 900 + r() * 600, 400, 1.2, now + 0.02, 0.16 + r() * 0.08, 0.12); burst(1.6 + r(), 'bandpass', 2200 + r() * 1200, 1800, 1.0, now + 0.1, 0.08, 0.05); }   // the slow suck
-        else if (v === 1) { burst(0.9 + r() * 0.5, 'bandpass', 500 + r() * 300, 1400, 1.4, now + 0.04, 0.2 + r() * 0.1, 0.11); burst(2 + r(), 'bandpass', 2600 + r() * 1200, 2000, 1.5, now + 0.2, 0.05, 0.05); }   // a boot pulled out, rising, and the release
-        else { burst(1.0 + r() * 0.6, 'bandpass', 700 + r() * 400, 500, 1.0, now + 0.02, 0.1, 0.08); for (let i = 0; i < 3; i++) this.bubble(0.5); }   // a squelch with bubbles
+      case 'mud': {
+        const M = STEP.vol * STEP.mud;
+        press(210, 0.15, 0.2 * STEP.vol * STEP.mud);
+        if (v === 0) { burst(1.2 + r() * 0.8, 'bandpass', 900 + r() * 600, 400, 1.2, now + 0.02, 0.16 + r() * 0.08, 0.12 * D * M); burst(1.6 + r(), 'bandpass', 2200 + r() * 1200, 1800, 1.0, now + 0.1, 0.08, 0.05 * D * M); }   // the slow suck
+        else if (v === 1) { burst(0.9 + r() * 0.5, 'bandpass', 500 + r() * 300, 1400, 1.4, now + 0.04, 0.2 + r() * 0.1, 0.11 * D * M); burst(2 + r(), 'bandpass', 2600 + r() * 1200, 2000, 1.5, now + 0.2, 0.05, 0.05 * D * M); }   // a boot pulled out, rising, and the release
+        else { burst(1.0 + r() * 0.6, 'bandpass', 700 + r() * 400, 500, 1.0, now + 0.02, 0.1, 0.08 * D * M); for (let i = 0; i < 2; i++) this.bubble(0.3); }   // a squelch with bubbles
         break;
+      }
       case 'water': {
         // the splash grows with depth: a flick at the surface, a wade ankle-deep, a slosh at the shin
-        const d = Math.min(1, depth / 0.16), big = 0.6 + 1.2 * d;
+        const d = Math.min(1, depth / 0.16), big = (0.6 + 1.2 * d) * STEP.water * STEP.vol;
         burst(1.4 + r(), 'bandpass', (1400 - 600 * d) + r() * 900, 700 - 300 * d, 0.8, now, 0.18 + 0.12 * d + r() * 0.08, (0.2 + 0.2 * brisk) * big);
-        burst(0.5 + r() * 0.3, 'lowpass', 400, 120, 0.7, now, 0.1 + 0.1 * d, 0.22 * big);
+        burst(1, 'bandpass', 260, 150, 0.8, now, 0.1 + 0.1 * d, 0.2 * big);
         if (v === 0 || d > 0.5) this.tone('sine', 2200 + r() * 1500, 1600, now + 0.05 + r() * 0.05, 0.08, 0.03 * big, this.verbIn);
         if (v === 1) for (let i = 0; i < 2 + Math.round(4 * d); i++) setTimeout(() => this.bubble(0.6 + d), 40 + i * 50 + r() * 60);   // droplets falling back
         if (v === 2 || d > 0.6) burst(0.8 + r() * 0.4, 'bandpass', 500 + r() * 300, 900, 1.2, now + 0.1, 0.25 + 0.2 * d, 0.07 * big);   // the slosh after
-        break;
+        return;
       }
-      default: // wet earth and moss
-        thud(420, 0.13 + r() * 0.05, 0.48);
-        if (v === 0) burst(1.6 + r(), 'bandpass', 1800 + r() * 1500, 1500, 1.2, now + 0.01, 0.09 + r() * 0.06, 0.06 + r() * 0.05);   // the soft give of the moss
-        else if (v === 1) { burst(1.0 + r() * 0.5, 'bandpass', 700 + r() * 400, 400, 1.2, now + 0.03, 0.14, 0.07); burst(2 + r(), 'highpass', 2800, 2600, 0.6, now + 0.06, 0.04, 0.03); }   // a wet press and a small tick
-        else burst(1.3 + r(), 'bandpass', 1300 + r() * 800, 2200, 1.0, now + 0.02, 0.11, 0.06);   // a squeak of wet moss
+      default: // wet earth and moss: it gives and makes little sound, a soft press with grass and stems laid over by it
+        if (take('grass', STEP.wet, 0.34, 4500)) { press(230, 0.12, 0.1 * STEP.vol); return; }
+        press(230, 0.12, 0.2 * STEP.vol);
+        if (v === 0) burst(1.6 + r(), 'bandpass', 1800 + r() * 1500, 1500, 1.2, now + 0.01, 0.09 + r() * 0.06, 0.08 * D);   // the soft give of the moss
+        else if (v === 1) burst(1.0 + r() * 0.5, 'bandpass', 700 + r() * 400, 400, 1.2, now + 0.03, 0.14, 0.07 * D);   // a wet press
+        else burst(1.3 + r(), 'bandpass', 1300 + r() * 800, 900, 1.0, now + 0.02, 0.11, 0.06 * D);   // the stems lying over
     }
-    // the toe comes down after the heel, later at a stroll than at a hurry: the second, softer half of a step
-    if (ground !== 'water') burst(0.7 + r() * 0.3, 'lowpass', ground === 'rock' ? 1300 : 800, 280, 0.7, now + 0.07 + 0.05 * (1 - Math.min(1, brisk)), 0.07, 0.15);
+    // the ball of the foot comes down after the heel, later at a stroll than at a hurry: the second, softer half
+    // (where the step is synthesis; a recording has both halves in it)
+    burst(1, 'bandpass', ground === 'rock' ? 420 : 300, 200, 0.8, now + 0.08 + 0.05 * (1 - Math.min(1, brisk)), 0.07, 0.07 * STEP.vol);
   }
 
   // --- the small things: a frog leaving the path (a leaf-litter flick, a plop if it lands in water), spores puffed off a cushion

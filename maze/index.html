@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Lost in the Moss</title>
+<title>RadMoss: Lost in The Moss</title>
 <meta name="description" content="A first-person walk through an endless living moss labyrinth. Find the way out.">
 <link rel="icon" href="data:,">
 <link rel="preload" href="fonts/Monocraft.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/FreckleFace-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IMFellEnglish-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=1463f048">
+<link rel="stylesheet" href="styles.css?v=253882e9">
 </head>
 <body data-mode="loading">
 <canvas id="view"></canvas>
@@ -17,11 +17,11 @@
 <div id="landing" class="overlay">
   <!-- the start screen: an LCD like the MQ-01's on the front page. The picture at its head is a window: the place itself, behind it. -->
   <div class="lcd">
-    <div class="lcd-bar"><i></i>LOST IN THE MOSS</div>
+    <div class="lcd-bar"><i></i>RADMOSS</div>
     <div class="lcd-screen">
       <div class="lcd-view"></div>
       <div class="lcd-body">
-      <h1>lost in the moss</h1>
+      <h1><span class="lcd-over">RadMoss:</span>Lost in The Moss</h1>
       <p class="lcd-sub">find a way out or dont</p>
       <p id="who" class="lcd-who"></p>
       <p id="records" class="lcd-line"></p>
@@ -44,7 +44,7 @@
 
 <div id="paused" class="overlay">
   <div class="lcd">
-    <div class="lcd-bar"><i></i>LOST IN THE MOSS<button type="button" class="lcd-x" id="paused-x" aria-label="close">&times;</button></div>
+    <div class="lcd-bar"><i></i>RADMOSS<button type="button" class="lcd-x" id="paused-x" aria-label="close">&times;</button></div>
     <div class="lcd-screen">
       <div class="lcd-body">
       <h1>paused</h1>
@@ -234,6 +234,7 @@ to write</div>
 
 <input id="chat-in" type="text" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="message">
 <div id="toast"></div>
+<div id="teach" aria-live="polite"></div>
 <div id="hud">
   <div class="rec"><span class="dot"></span>REC <span id="hud-time">00:00</span></div>
   <div id="hud-level">MAZE 01</div>
@@ -260,6 +261,6 @@ to write</div>
   <button id="mute" class="tiny">sound on</button>
 </div>
 
-<script type="module" src="src/main.js?v=08d9c406"></script>
+<script type="module" src="src/main.js?v=fa62bf8c"></script>
 </body>
 </html>

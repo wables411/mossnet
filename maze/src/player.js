@@ -2,9 +2,9 @@
 // arrows, a virtual stick and drag-look on touch, grid collision, and the
 // handheld-camera feel (step bob, breathing, low-frequency sway, autofocus).
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { WALL } from './maze.js?v=08d9c406';
-import { noise3 } from './noise.js?v=08d9c406';
-import { disp } from './geometry.js?v=08d9c406';
+import { WALL } from './maze.js?v=fa62bf8c';
+import { noise3 } from './noise.js?v=fa62bf8c';
+import { disp } from './geometry.js?v=fa62bf8c';
 
 export const EYE = 1.62;
 
@@ -194,7 +194,9 @@ export class Player {
     const sp = Math.hypot(this.vel.x, this.vel.z);
     const moving = sp / this.walk;
     this.stride += (Math.min(1, moving) - this.stride) * (1 - Math.exp(-6 * dt));
-    const stepHz = 1.75 + 0.35 * Math.min(1, sp / this.brisk);
+    // one whole stride (a left and a right) a second at a walk, a little over 1.3 at a hurry: about 1.9 footfalls
+    // a second at 1.45 m/s, which is what a person does (it was twice that: a shuffle of 37 cm steps)
+    const stepHz = 0.6 + 0.6 * Math.min(1, sp / this.brisk);
     const prev = this.stepPhase;
     this.stepPhase += dt * stepHz * Math.min(1.1, moving);
     if (Math.floor(this.stepPhase * 2) !== Math.floor(prev * 2) && this.stride > 0.25 && this.stepTrigger) this.stepTrigger(sp / this.brisk);

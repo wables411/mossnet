@@ -7,14 +7,14 @@
 // here is a single instanced mesh or two, placed through the walkability guard,
 // standing on world.floorY, and animated for a few instances a frame at most.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { canvasTexture, lumpGeometry, withAO, disp } from './geometry.js?v=08d9c406';
-import { WALL } from './maze.js?v=08d9c406';
-import { noise3 } from './noise.js?v=08d9c406';
-import { makeCardMaterial } from './wind.js?v=08d9c406';
-import { surfaceAt } from './props.js?v=08d9c406';
-import { FINDS } from './finds.js?v=08d9c406';
-import { buildAnimal, updateAnimal } from './animals.js?v=08d9c406';
-import { buildCast, updateCast } from './cast.js?v=08d9c406';
+import { canvasTexture, lumpGeometry, withAO, disp } from './geometry.js?v=fa62bf8c';
+import { WALL } from './maze.js?v=fa62bf8c';
+import { noise3 } from './noise.js?v=fa62bf8c';
+import { makeCardMaterial } from './wind.js?v=fa62bf8c';
+import { surfaceAt } from './props.js?v=fa62bf8c';
+import { FINDS } from './finds.js?v=fa62bf8c';
+import { buildAnimal, updateAnimal } from './animals.js?v=fa62bf8c';
+import { buildCast, updateCast } from './cast.js?v=fa62bf8c';
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), E = new THREE.Euler();
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -454,6 +454,18 @@ function packModel(src, lighter) {
   };
 }
 
+// the barber's razor, laid on its side with the blade part way out of the handle
+function razorModel(src) {
+  return () => {
+    const lie = new THREE.Group(), p = src.clone(true);
+    const b = p.getObjectByName('blade'); if (b) b.rotation.z = 0.75;
+    p.rotation.set(-Math.PI / 2, 0, 0.4); p.position.y = 0.035; lie.userData.level = true;
+    lie.add(p);
+    lie.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return lie;
+  };
+}
+
 // the SmertGlasses, set down on their rims with the arms open: clout goggles. A thick rounded oval frame in frosted
 // see-through lime, two smoke-grey oval lenses, a short thick bridge, wide flat temples of the same plastic with a
 // small clear hinge block at each corner; in one lens the small green light of the feed
@@ -546,7 +558,7 @@ function buildPickup(ctx, kit, model) {
   const grp = model(world, rng);
   // laid on the cut top, leaning with it
   grp.position.set(bx, y0 + 0.004, bz);
-  grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(hit[1], hit[2], hit[3]).normalize());
+  if (!grp.userData.level) grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(hit[1], hit[2], hit[3]).normalize());      // (a long thin thing lies level: leaning, it stands up out of the moss)
   grp.rotateY(rng() * Math.PI * 2);
   // the light over it and the halo: faint by day, a soft lamp after dark
   const night = Math.max(world.weather.night || 0, 0.6 * (world.weather.dusk || 0));
@@ -554,6 +566,8 @@ function buildPickup(ctx, kit, model) {
   const light = new THREE.PointLight(0xfff0d4, 1.6 * lk, 1.8 + 1.6 * night, 1.7); light.position.set(0, 0.5, 0); grp.add(light);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: world.glowTex, color: 0xffe9b8, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   halo.position.set(0, 0.12, 0); halo.scale.set(0.42, 0.42, 1); grp.add(halo);
+  // (drawn from the first frame wherever it is, so its materials are made while the place loads and not as he walks up)
+  grp.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   group.add(grp);
   const pos = new THREE.Vector3(bx, floorY(bx, bz), bz);
   const update = now => { const k = 0.5 + 0.5 * Math.sin(now * 1.7); halo.material.opacity = (0.08 + 0.08 * k) * (0.5 + 0.5 * night); light.intensity = (1.3 + 0.6 * k) * lk; };
@@ -654,6 +668,8 @@ export function buildWhimsy(ctx, kit) {
   if (ctx.wantCigs && ctx.cigPack) out.cigs = buildPickup(ctx, kit, packModel(ctx.cigPack, ctx.cigLighter));
   // --- the SmertGlasses, in the Williamson Tunnels until they are found
   if (ctx.wantSpecs) out.specs = buildPickup(ctx, kit, glassesModel);
+  // --- the barber's razor, from the fourth maze on until it is found
+  if (ctx.wantRazor && ctx.razor) out.razor = buildPickup(ctx, kit, razorModel(ctx.razor));
   // --- magic mushrooms on a cushion of moss by a wall, from the second maze on (last, so nothing else moves for them)
   if (ctx.wantShroom) out.shroom = buildShrooms(ctx);
 
@@ -670,6 +686,7 @@ export function updateWhimsy(w, dt, player, now, hooks = {}) {
   if (w.torch) w.torch.update(now);
   if (w.cigs) w.cigs.update(now);
   if (w.specs) w.specs.update(now);
+  if (w.razor) w.razor.update(now);
   if (w.shroom) w.shroom.update(now);
   // snails creep; their trails lengthen behind them
   if (w.snails) {

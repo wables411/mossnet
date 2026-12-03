@@ -14,8 +14,11 @@
 //   - signed books are added together; of two walks the later one is where "continue" goes.
 // Nothing is sent up until the account's copy has been read and folded in. Every step may fail; the game never
 // waits on any of it.
-import { remiliaToken } from './handheld.js?v=08d9c406';
-import { kept, guest } from './store.js?v=08d9c406';
+// Two devices at once: every write says which copy of the account's save it was made from (the time the site gave
+// with it). If another device has written since, the site refuses the write and hands back what it holds; that is
+// folded in here and the two go up together. So a write is never laid over one it has not seen.
+import { remiliaToken } from './handheld.js?v=fa62bf8c';
+import { kept, guest } from './store.js?v=fa62bf8c';
 
 const KEYS = { records: 'moss-maze-records-v1', bugs: 'moss-maze-bugs-v1', finds: 'moss-maze-finds-v1', satchel: 'moss-maze-satchel-v1', book: 'moss-maze-book-v1', walk: 'moss-maze-walk-v1' };
 const META = 'moss-maze-cloud-v1';
@@ -50,8 +53,8 @@ function joinSatchel(base, other, all) {
 // he stands in it changes every second; that goes up when something else does, or when the page is left)
 const worth = snap => JSON.stringify({ ...snap, walk: snap.walk ? { level: snap.walk.level, seed: snap.walk.seed } : null });
 
-async function call(path, { method = 'GET', body, token } = {}) {
-  const res = await fetch(`/save${path}`, { method, headers: Object.assign({ 'content-type': 'application/json' }, token ? { authorization: `Bearer ${token}` } : {}), body: body === undefined ? undefined : JSON.stringify(body) });
+async function call(path, { method = 'GET', body, token, base } = {}) {
+  const res = await fetch(`/save${path}`, { method, headers: Object.assign({ 'content-type': 'application/json' }, token ? { authorization: `Bearer ${token}` } : {}, base === undefined || base === null ? {} : { 'x-save-base': String(base) }), body: body === undefined ? undefined : JSON.stringify(body) });
   let data = {}; try { data = await res.json(); } catch { /* not ours: a plain file server answers with a page */ }
   return { status: res.status, ok: res.ok, data };
 }
@@ -137,6 +140,7 @@ export class Cloud {
         if (got.status === 401) { try { localStorage.removeItem(DOORS.remilia); } catch { /* storage blocked */ } continue; }
         if (got.status !== 200 && !(got.status === 404 && got.data && got.data.error === 'nothing saved yet')) { this.say('device', 'saves could not be reached · progress is kept on this device'); return; }
         if (got.status === 200 && got.data.save) { theirs = got.data.save; merged = this.merge(merged, theirs, !m.owners.includes(t.address)); }
+        this.rev = got.status === 200 ? (got.data.updated || 0) : 0;      // which copy this device has seen (0: none yet)
         open.push(t);
       }
       if (!open.length) { this.ready = false; this.say('device', 'that sign-in has lapsed · progress is kept on this device only'); return; }
@@ -159,11 +163,24 @@ export class Cloud {
   snapshot() { const l = this.local(); return this.base ? this.merge(l, Object.assign({}, this.base, { satchel: { t: -1 }, book: Object.assign({}, this.base.book, { quill: null, t: -1 }), walk: null }), false) : l; }
   async push(force) {
     if (!this.joined()) return false;
-    const snap = this.snapshot(), body = JSON.stringify(snap), sig = worth(snap);
+    let snap = this.snapshot(), sig = worth(snap);
     if (!force && !this.dirty && sig === this.pushedSig) return true;
     this.dirty = false;
     let ok = true;
-    for (const t of this.tokens) { const r = await call('/maze', { method: 'PUT', token: t.token, body: snap }).catch(() => ({ ok: false })); ok = ok && r.ok; }
+    for (const t of this.tokens) {
+      let r = { ok: false };
+      for (let go = 0; go < 3; go++) {
+        r = await call('/maze', { method: 'PUT', token: t.token, body: snap, base: this.rev }).catch(() => ({ ok: false }));
+        if (r.status !== 409) break;
+        // another device has written since this one read: what it wrote is folded in, and the two go up together
+        if (r.data && r.data.save) { const both = this.merge(this.local(), r.data.save, false); this.keep(both); this.base = both; }
+        this.rev = (r.data && r.data.updated) || 0;
+        snap = this.snapshot(); sig = worth(snap);
+      }
+      if (r.ok && r.data && r.data.updated) this.rev = r.data.updated;
+      ok = ok && !!r.ok;
+    }
+    const body = JSON.stringify(snap);
     if (ok) { this.pushed = body; this.pushedSig = sig; this.base = snap; this.say('saved', `progress saved to ${this.tokens.map(t => this.label(t)).join(' and ')}`); }
     else this.say('saved', 'the last save did not go through · it will be tried again');
     return ok;
@@ -194,11 +211,14 @@ export class Cloud {
     const first = this.sync();
     addEventListener('moss-maze-kept', () => this.touch());      // the satchel or the journal was just written to this device
     setInterval(() => { if (!document.hidden) this.push(false); }, 45000);
+    // the network came back: what could not be sent goes now, or the account is read if it never was
+    addEventListener('online', () => { if (this.ready) this.push(true); else this.sync(); });
+    addEventListener('offline', () => { if (this.ready) this.say('saved', 'no network \u00b7 progress is kept on this device and sent when it is back'); });
     addEventListener('pagehide', () => {
       if (!this.joined()) return;
       const body = JSON.stringify(this.snapshot()); if (body === this.pushed) return;
       // a closing page cannot set a header, so the session rides in the address (the site's /save takes it either way)
-      for (const t of this.tokens) if (navigator.sendBeacon) navigator.sendBeacon(`/save/maze?t=${encodeURIComponent(t.token)}`, new Blob([body], { type: 'application/json' }));
+      for (const t of this.tokens) if (navigator.sendBeacon) navigator.sendBeacon(`/save/maze?t=${encodeURIComponent(t.token)}${this.rev === undefined ? '' : `&base=${this.rev}`}`, new Blob([body], { type: 'application/json' }));
     });
     return first;
   }

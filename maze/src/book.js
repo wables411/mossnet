@@ -9,6 +9,7 @@
 //
 // The book has to be found first: `found` is false until the pickup in maze 1
 // is walked over, and the whole UI stays hidden until then.
+import { kept } from './store.js?v=08d9c406';
 const KEY = 'moss-maze-book-v1';
 export const COLS = 19;         // characters across a page (114 px at 6 px a glyph)
 export const LINES = 14;        // lines down a page (128 px at 9 px a line)
@@ -51,7 +52,7 @@ const clean = s => String(s || '').replace(/\r\n?/g, '\n').replace(/[^\S\n ]|[\u
 
 function fresh() { return { found: false, quill: { pages: [''], page: 0 }, signed: [], view: null }; }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); return Object.assign(fresh(), s, { quill: Object.assign({ pages: [''], page: 0 }, s.quill || {}) }); }
+  try { const s = JSON.parse(kept.getItem(KEY) || '{}'); return Object.assign(fresh(), s, { quill: Object.assign({ pages: [''], page: 0 }, s.quill || {}) }); }
   catch { return fresh(); }
 }
 
@@ -187,7 +188,7 @@ export class Book {
 
   get found() { return !!this.state.found; }
   reload() { const s = load(); s.view = this.state.view; this.state = s; }      // the account's copy was just put on this device (cloud.js)
-  save() { this.state.view = this.view; try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch { /* storage blocked */ } dispatchEvent(new Event('moss-maze-kept')); }
+  save() { this.state.view = this.view; try { kept.setItem(KEY, JSON.stringify(this.state)); } catch { /* storage blocked */ } dispatchEvent(new Event('moss-maze-kept')); }
   // the pickup was walked over: from now on the book is in the journal
   find() { if (this.state.found) return false; this.state.found = true; this.save(); return true; }
 

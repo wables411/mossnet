@@ -3,6 +3,7 @@
 // and fly when you come too close. A click on one writes it into the Bug Book (the satchel's own tab), kept in
 // localStorage across mazes and visits.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
+import { kept } from './store.js?v=08d9c406';
 
 // the wiki's rarities and their colours; `w` is how often one turns up
 export const RARITY = {
@@ -57,10 +58,10 @@ export const beetlePic = id => new URL(`../textures/beetles/${id}.png`, import.m
 const KEY = 'moss-maze-bugs-v1';
 export class BugBook {
   constructor() { this.reload(); }
-  reload() { try { this.seen = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { this.seen = {}; } }
+  reload() { try { this.seen = JSON.parse(kept.getItem(KEY) || '{}') || {}; } catch { this.seen = {}; } }
   has(id) { return !!this.seen[id]; }
   // true the first time
-  add(id) { const first = !this.seen[id]; this.seen[id] = (this.seen[id] || 0) + 1; try { localStorage.setItem(KEY, JSON.stringify(this.seen)); } catch { /* storage blocked */ } return first; }
+  add(id) { const first = !this.seen[id]; this.seen[id] = (this.seen[id] || 0) + 1; try { kept.setItem(KEY, JSON.stringify(this.seen)); } catch { /* storage blocked */ } return first; }
   count() { return BEETLES.filter(b => this.seen[b.id]).length; }
   total() { return BEETLES.filter(b => b.pic !== false || this.seen[b.id]).length; }
   list() {

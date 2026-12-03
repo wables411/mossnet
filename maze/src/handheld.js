@@ -23,6 +23,7 @@ const DEMO_PAGES = {
   profile: [['', '@moss'], ['name', 'moss'], ['friends', '128'], ['achievements', '31'], ['cult tier', '3'], ['remilia nfts', '12'], ['', ''], ['', 'demo: not a real profile']],
   beetle: [['level', '14'], ['xp', '9,420'], ['cards held', '7'], ['', ''], ['', 'demo: not a real beetle']],
 };
+const DEMO_MORE = [['radcat', 'i found a snail'], ['schizo_grey', 'the tunnels go on forever'], ['moss', 'has anyone seen the deer'], ['beetleboy', 'click the bugs. all of them'], ['radcat', 'it is raining in here'], ['moss', 'follow the animal, it knows the way'], ['schizo_grey', 'i am not lost. i live here now']];
 const DEMO = [['moss', 'gm from the maze'], ['schizo_grey', 'which way is out'], ['radcat', 'left. always left'], ['moss', 'demo feed: not the real chat']];
 
 // the site's RemiliaNET sign-in held by this browser tab, renewed if it has run out; null when there is none
@@ -54,6 +55,8 @@ export class Handheld {
     this.messages = demo ? DEMO.map(([who, text], i) => ({ id: i, who, text })) : [];
     this.status = demo ? '' : 'connecting';
     this.page = 'chat'; this.rows = {}; this.loading = {}; this.scroll = 0;
+    this.live = false;      // read the chat although the device is away: the SmertGlasses show it (specs.js)
+    this.onFeed = null;     // (messages, status) => after every read of the chat
     this.out = false; this.typing = false; this.timer = 0; this.blink = 0; this.note = ''; this.noteT = 0; this.sending = false;
     if (input) {
       input.addEventListener('input', () => { this.draw(); if (this.onKey) this.onKey(); });
@@ -164,7 +167,14 @@ export class Handheld {
     return { id: m.id, who: String(a.handle || a.username || a.display_name || a.displayName || m.handle || m.username || '?'), text: String(m.text ?? m.content ?? m.body ?? '') };
   }
   async refresh() {
-    if (this.demo || this.busy) return;
+    if (this.demo) {
+      // the made-up feed talks on, so the device and the glasses can be seen at work with no sign-in
+      if (this.demoT && this.messages.length < 60) { const [who, text] = DEMO_MORE[this.messages.length % DEMO_MORE.length]; this.messages.push({ id: 'd' + this.messages.length, who, text }); }
+      this.demoT = true; this.draw();
+      if (this.onFeed) this.onFeed(this.messages, '');
+      return;
+    }
+    if (this.busy) return;
     this.busy = true;
     try {
       const t = await this.token();
@@ -178,7 +188,7 @@ export class Handheld {
       this.messages = list.map(m => this.read(m)).filter(m => m.text);
       this.status = '';
     } catch { this.status = 'down'; }
-    finally { this.busy = false; this.draw(); }
+    finally { this.busy = false; this.draw(); if (this.onFeed) this.onFeed(this.messages, this.status); }
   }
   async send() {
     const text = (this.input ? this.input.value : '').trim();
@@ -208,8 +218,9 @@ export class Handheld {
   async why(res) { try { const p = await res.clone().json(); return (p && p.error && p.error.code) || ''; } catch { return ''; } }
 
   tick(dt) {
+    if (!this.out && !this.live) return;
+    this.timer += dt; if (this.timer > 8) { this.timer = 0; if (this.page === 'chat' || this.live) this.refresh(); }
     if (!this.out) return;
-    this.timer += dt; if (this.timer > 8) { this.timer = 0; if (this.page === 'chat') this.refresh(); }
     if (this.noteT > 0) { this.noteT -= dt; if (this.noteT <= 0) { this.note = ''; this.draw(); } }
     const b = Math.floor(performance.now() / 450) % 2; if (b !== this.blink) { this.blink = b; if (this.typing) this.draw(); }
   }

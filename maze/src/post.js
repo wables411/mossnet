@@ -29,6 +29,8 @@ export class Post {
         uGrain: { value: 0.028 }, uVignette: { value: 0.32 },
         uExposure: { value: 1.45 }, uNight: { value: 0 },
         // the hand torch's beam through the fog: strength, its direction in view space, the cone's cosine, the view's tangents, the fog
+        // the mushroom (trip.js): how strong, its own clock, and the picture before this one for the trails
+        uTrip: { value: 0 }, uTripT: { value: 0 }, uTrail: { value: 0 }, tPrev: { value: null },
         uTorch: { value: 0 }, uTorchPos: { value: new THREE.Vector3() }, uTorchDir: { value: new THREE.Vector3(0, 0, -1) }, uTorchCos: { value: 0.9 }, uTan: { value: new THREE.Vector2(1, 1) }, uFogDensity: { value: 0.08 },
       },
       vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -37,6 +39,7 @@ export class Post {
         uniform sampler2D tDiffuse, tDepth;
         uniform float uNear, uFar, uFocus, uAperture, uMaxBlur, uTime, uFlash, uBlur, uGrain, uVignette, uExposure, uNight, uTilt;
         uniform vec2 uRes;
+        uniform float uTrip, uTripT, uTrail; uniform sampler2D tPrev;
         uniform float uTorch, uTorchCos, uFogDensity; uniform vec3 uTorchDir, uTorchPos; uniform vec2 uTan;
         #define TAPS ${quality.high ? 16 : 8}
         #define BEAM ${quality.high ? 12 : 6}
@@ -82,12 +85,28 @@ export class Post {
           }
           return mix(sharp, sum / max(wsum, 1e-4), smoothstep(0.0006, 0.0018, c));
         }
+        // a colour turned round the grey axis
+        vec3 hueRot(vec3 c, float a) { vec3 k = vec3(0.57735); float cs = cos(a), sn = sin(a); return c * cs + cross(k, c) * sn + k * dot(k, c) * (1.0 - cs); }
         vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         void main() {
           vec2 uv = vUv;
+          float tr = uTrip, tt = uTripT, trR = 0.0, trA = 0.0;
+          if (tr > 0.001) {
+            // the mushroom: the view breathes in and out, rings pass outward through it, every surface flows a
+            // little as if under water, the edges of sight turn slowly, and what is near swells more than what is far
+            vec2 c0 = uv - 0.5; trR = length(c0); trA = atan(c0.y, c0.x);
+            c0 *= 1.0 + tr * (0.03 * sin(tt * 0.9) + 0.014 * sin(trR * 11.0 - tt * 1.7));
+            float sw = tr * 0.22 * smoothstep(0.18, 0.75, trR) * sin(tt * 0.31);
+            c0 = mat2(cos(sw), -sin(sw), sin(sw), cos(sw)) * c0;
+            uv = 0.5 + c0;
+            uv += tr * 0.0055 * vec2(sin(uv.y * 13.0 + tt * 1.3) + 0.5 * sin(uv.y * 31.0 - tt * 0.7), cos(uv.x * 11.0 - tt * 1.1) + 0.5 * cos(uv.x * 27.0 + tt * 0.9));
+            float dn = linDepth(1.0 - abs(1.0 - abs(uv)));
+            uv += tr * 0.009 * sin(tt * 1.15 + dn * 2.6) / max(dn, 0.7) * normalize(c0 + 1e-4);
+            uv = 1.0 - abs(1.0 - abs(uv));      // (past an edge the picture folds back, so nothing streaks there)
+          }
           vec2 cen = uv - 0.5;
           float r2 = dot(cen, cen);
-          float ca = r2 * 0.002;
+          float ca = r2 * 0.002 + tr * 0.0035 * (0.6 + 0.4 * sin(tt * 0.8));
           vec3 col = dof(uv, ca);
           // camera sharpening (unsharp mask), only where in focus
           float d = linDepth(uv); float c = (coc(d) + tilt(uv)) * (1.0 - held(uv));
@@ -125,7 +144,22 @@ export class Post {
           // the exit flash: the lens flooding with daylight
           col = mix(col, vec3(1.2, 1.15, 1.0), uFlash);
           // the camera's gain comes up after dark (and brings the grain with it)
-          col = aces(col * uExposure);
+          col = aces(col * uExposure * (1.0 + 0.16 * tr));      // (the pupils wide: everything a little brighter)
+          if (tr > 0.001) {
+            // colour: deeper, and drifting round the wheel by how bright a thing is and where it stands in the
+            // view; over it a faint six-fold lattice of rings, in the bright places and toward the edges of sight
+            float l2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+            float pat = sin(trA * 6.0 + 2.0 * sin(tt * 0.21)) * sin(11.0 * log(trR + 0.08) - tt * 0.9);
+            col = hueRot(col, tr * (0.85 * sin(tt * 0.23 + l2 * 5.0 + trR * 5.0) + 0.45 * pat));
+            col = max(mix(vec3(l2), col, 1.0 + 0.85 * tr), 0.0);
+            vec3 irid = 0.5 + 0.5 * cos(6.2831 * (vec3(0.0, 0.33, 0.67) + 0.5 * pat + tt * 0.05 + l2));
+            col += irid * tr * 0.11 * smoothstep(0.12, 0.7, l2) * (0.35 + 0.65 * smoothstep(0.08, 0.6, trR)) * (0.6 + 0.4 * pat);
+            // trails: what was bright a moment ago is still there, sliding outward and turning colour as it fades
+            if (uTrail > 0.001) {
+              vec3 prev = texture2D(tPrev, 0.5 + (vUv - 0.5) * (1.0 - 0.007 * tr)).rgb;
+              col = max(col, hueRot(prev, 0.07) * (0.84 + 0.09 * tr) * uTrail);
+            }
+          }
           // vignette and grain after the curve
           col *= 1.0 - uVignette * smoothstep(0.15, 0.85, r2 * 2.2);
           float g = hash(uv * uRes + fract(uTime) * 1000.0) - 0.5;
@@ -143,6 +177,11 @@ export class Post {
     // a tap's focus pull: while it holds, the lens opens up (what was tapped stays sharp, what is nearer or farther
     // goes soft) and the tilt-shift's soft top and bottom are let go, so the tapped thing is sharp wherever it sits
     this.pull = 0; this.rack = 0;
+    this.trip = 0; this.tripT = 0; this.fbA = null; this.fbB = null;
+    this.copy = new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader: this.mat.vertexShader, fragmentShader: /* glsl */`varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0);
+          #include <colorspace_fragment>
+        }`, depthTest: false, depthWrite: false });
+    this.copy.toneMapped = false;
     this.aperture = 0.0022; this.tiltBase = this.mat.uniforms.uTilt.value; this.maxBlur = this.mat.uniforms.uMaxBlur.value;
   }
 
@@ -166,6 +205,7 @@ export class Post {
     const d = this.rt.depthTexture;
     d.image.width = this.rt.width; d.image.height = this.rt.height; d.dispose();
     this.stale = true;
+    if (this.fbA) { this.fbA.dispose(); this.fbB.dispose(); this.fbA = this.fbB = null; }
     this.mat.uniforms.uRes.value.set(w * pr, h * pr);
   }
 
@@ -212,6 +252,23 @@ export class Post {
       r.autoClear = false; const was = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = true; r.render(over.scene, over.cam); r.shadowMap.needsUpdate = was; r.autoClear = true;
       for (let i = 0; i < 16; i++) e[i] = keep[i];
     }
+    u.uTrip.value = this.trip; u.uTripT.value = this.tripT;
+    if (this.trip > 0.001) {
+      // the trails need the picture before this one: the finished picture is kept, and the next is drawn over it
+      const fresh = !this.fbA;
+      if (fresh) { const mk = () => { const t = new THREE.WebGLRenderTarget(this.rt.width, this.rt.height, { type: THREE.HalfFloatType, depthBuffer: false }); t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter; return t; }; this.fbA = mk(); this.fbB = mk(); }
+      u.tPrev.value = this.fbB.texture; u.uTrail.value = fresh ? 0 : 1;
+      this.renderer.setRenderTarget(this.fbA);
+      this.renderer.render(this.scene, this.cam);
+      this.renderer.setRenderTarget(null);
+      this.copy.uniforms.t.value = this.fbA.texture; this.quad.material = this.copy;
+      this.renderer.render(this.scene, this.cam);
+      this.quad.material = this.mat; u.tPrev.value = null;
+      const s = this.fbA; this.fbA = this.fbB; this.fbB = s;
+      return;
+    }
+    if (this.fbA) { this.fbA.dispose(); this.fbB.dispose(); this.fbA = this.fbB = null; }
+    u.uTrail.value = 0;
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.scene, this.cam);
   }

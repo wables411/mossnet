@@ -9,7 +9,7 @@
 <link rel="preload" href="fonts/Monocraft.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/FreckleFace-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IMFellEnglish-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=3c182698">
+<link rel="stylesheet" href="styles.css?v=1463f048">
 </head>
 <body data-mode="loading">
 <canvas id="view"></canvas>
@@ -22,14 +22,17 @@
       <div class="lcd-view"></div>
       <div class="lcd-body">
       <h1>lost in the moss</h1>
-      <p class="lcd-sub">eight places &middot; no map &middot; find a way out or dont</p>
+      <p class="lcd-sub">find a way out or dont</p>
       <p id="who" class="lcd-who"></p>
       <p id="records" class="lcd-line"></p>
       <div id="menu" class="menu">
+        <button id="continue" class="row" hidden>continue</button>
         <button id="enter" class="row" disabled>play</button>
+        <button id="replay-open" class="row" hidden>replay a maze</button>
         <button id="gallery-open" class="row" disabled>gallery</button>
         <button id="gallery-moss" class="row sub">moss nfts in the gallery &middot; off</button>
         <button id="satchel-open-landing" class="row">satchel</button>
+        <button id="signin" class="row" hidden>sign in with RemiliaNET</button>
         <button id="notes-open" class="row">dev notes &middot; report a bug</button>
       </div>
       <p class="lcd-keys"><span>W A S D</span> walk &middot; mouse looks &middot; <span>shift</span> hurry &middot; <span>H</span> hides the display &middot; <span>M</span> mutes &middot; best with headphones<br>on a phone: left thumb walks, right thumb looks</p>
@@ -49,6 +52,7 @@
       <div class="menu">
         <button id="resume" class="row">keep walking</button>
         <button id="satchel-open-paused" class="row">satchel</button>
+        <button id="gloves-row" class="row">gloves</button>
         <button id="settings-open" class="row">settings</button>
         <button id="notes-open-paused" class="row">dev notes &middot; report a bug</button>
         <button id="quit" class="row">leave the maze</button>
@@ -88,6 +92,8 @@
       <div><span>wheel</span>handheld: scroll (up and down arrows do the same)</div>
       <div><span>enter</span>handheld: write a message; enter on an empty line stops</div>
       <div><span>C</span>smoke / put out (needs a pack and a lighter)</div>
+      <div><span>V</span>glasses on / off (once you find them)</div>
+      <div><span>Z</span>flick the lighter (once you have one)</div>
       <div><span>R</span>razor: draw / put away</div>
       <div><span>click</span>razor out: a quick cut (click again to cut back the other way)</div>
       <div><span>right click</span>razor out: the heavy cut</div>
@@ -102,12 +108,48 @@
       <div><span>left thumb</span>walk</div>
       <div><span>right thumb</span>look around</div>
       <div><span>tap</span>touch what you tap: it makes its sound and the camera focuses on it</div>
-      <div><span>buttons</span>under the clock: torch, smoke, handheld, page, write, picture</div>
+      <div><span>buttons</span>under the clock: torch, smoke, handheld, glasses, page, write, picture</div>
       <div><span>II</span>pause</div>
     </div>
       </div>
     </div>
     <div class="lcd-foot"><span class="desk-only">up / down choose &middot; left / right change &middot; esc back</span><span class="phone-only">tap a row to change it</span></div>
+  </div>
+</div>
+
+<!-- replay: the mazes already got out of, each with its best time -->
+<div id="replay" class="overlay lcdp">
+  <div class="lcd">
+    <div class="lcd-bar"><i></i>REPLAY<button type="button" class="lcd-x" id="replay-x" aria-label="close">&times;</button></div>
+    <div class="lcd-screen">
+      <div class="lcd-body">
+      <h1>replay</h1>
+      <p class="lcd-sub">a maze you got out of, again &middot; against your best time</p>
+      <div class="menu">
+        <div id="replay-list"></div>
+        <button id="replay-done" class="row">back</button>
+      </div>
+      </div>
+    </div>
+    <div class="lcd-foot"><span id="replay-note"></span></div>
+  </div>
+</div>
+
+<!-- the glasses put on with no sign-in: they have nothing to show until there is one -->
+<div id="ask" class="overlay lcdp">
+  <div class="lcd">
+    <div class="lcd-bar"><i></i>SMERTGLASSES<button type="button" class="lcd-x" id="ask-x" aria-label="close">&times;</button></div>
+    <div class="lcd-screen">
+      <div class="lcd-body">
+      <h1>no feed</h1>
+      <p class="lcd-sub">the glasses show RemiliaNET's chat while you walk &middot; sign in to see it &middot; your walk is kept: choose continue when you are back</p>
+      <div class="menu">
+        <button id="ask-signin" class="row">sign in with RemiliaNET</button>
+        <button id="ask-later" class="row">not now</button>
+      </div>
+      </div>
+    </div>
+    <div class="lcd-foot"><span id="ask-note"></span></div>
   </div>
 </div>
 
@@ -118,6 +160,15 @@
 <div id="touchui">
   <div id="stick"><div id="stick-knob"></div></div>
   <div id="look-hint">drag to look · tap to focus</div>
+</div>
+<!-- the SmertGlasses, worn: a rim round the view, and the chat rising up one side of it -->
+<div id="specs" aria-hidden="true">
+  <div class="specs-rim"></div>
+  <div class="specs-feed">
+    <div class="specs-head">SMERT</div>
+    <div class="specs-note"></div>
+    <div class="specs-lines"></div>
+  </div>
 </div>
 <div id="reticle"><i></i></div>
 <div id="shutter"></div>
@@ -198,6 +249,7 @@ to write</div>
     <button id="act-torch" type="button">torch</button>
     <button id="act-smoke" type="button">smoke</button>
     <button id="act-device" type="button">handheld</button>
+    <button id="act-specs" type="button">glasses</button>
     <button id="act-page" type="button">page</button>
     <button id="act-write" type="button">write</button>
     <button id="act-razor" type="button">razor</button>
@@ -208,6 +260,6 @@ to write</div>
   <button id="mute" class="tiny">sound on</button>
 </div>
 
-<script type="module" src="src/main.js?v=c566ec98"></script>
+<script type="module" src="src/main.js?v=08d9c406"></script>
 </body>
 </html>

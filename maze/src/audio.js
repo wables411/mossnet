@@ -9,7 +9,7 @@
 
 // The close layer over all this (sound placed in space round the head, the hands, touch, stillness, the one
 // scale of each place) is asmr.js, which adds its methods to the class below.
-import { installAsmr } from './asmr.js?v=c566ec98';
+import { installAsmr } from './asmr.js?v=08d9c406';
 
 // field recordings (CC0 / public domain, see README): beds that loop, and calls
 const CLIPS = {
@@ -17,6 +17,10 @@ const CLIPS = {
   raven: ['audio/raven1.mp3', 'audio/raven2.mp3'], elk: ['audio/elk.mp3'], frog: ['audio/frog1.mp3', 'audio/frog2.mp3'],
   pigeon: ['audio/pigeon.mp3'], chaffinch: ['audio/chaffinch.mp3'], sheep: ['audio/sheep1.mp3', 'audio/sheep2.mp3'],
 };
+
+// footfalls and small sounds of the forest floor, recorded (Forest Floor Foley Vol. 1 by Benjamin Kirk, see README):
+// a handful of takes of each, laid over the synthesis below
+const FOLEY = { leaf: 8, path: 6, gravel: 8, grass: 5, wood: 4, twig: 6, root: 4, rustle: 4, cone: 2 };
 
 export class Ambience {
   constructor() { this.ctx = null; this.master = null; this.started = false; this.muted = false; this.profile = null; this.ground = 'wet'; this.clips = new Map(); this.beds = {}; }
@@ -28,6 +32,45 @@ export class Ambience {
     this.clips.set(url, p);
     return p;
   }
+  // the recorded takes, fetched once the sound is on; until one has come the synthesis stands alone
+  loadFoley() {
+    this.foley = {};
+    for (const [name, n] of Object.entries(FOLEY)) { this.foley[name] = []; for (let i = 1; i <= n; i++) this.clip(`audio/foley/${name}${i}.mp3`).then(b => { if (b) this.foley[name].push(b); }); }
+  }
+  // one take of a kind, never the same one twice running; returns false if none has come yet
+  foleyPlay(name, dest, gain = 0.5, rate = 1, when = 0) {
+    const list = this.foley && this.foley[name]; if (!this.started || !list || !list.length) return false;
+    this.foleyLast = this.foleyLast || {};
+    let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === this.foleyLast[name]) i = (i + 1) % list.length;
+    this.foleyLast[name] = i;
+    const s = this.ctx.createBufferSource(); s.buffer = list[i]; s.playbackRate.value = rate;
+    const g = this.ctx.createGain(); g.gain.value = gain;
+    s.connect(g).connect(dest || this.master); s.start(this.ctx.currentTime + when);
+    return true;
+  }
+  // the mushroom (trip.js): an echo on everything and a low hum under it, by how strong it is
+  setTrip(k) {
+    if (!this.started) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    if (!this.tripFx) {
+      if (k <= 0.001) return;
+      const send = ctx.createGain(); send.gain.value = 0;
+      const dl = ctx.createDelay(1.5); dl.delayTime.value = 0.41;
+      const fb = ctx.createGain(); fb.gain.value = 0.52;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+      this.masterFilter.connect(send); send.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(this.limiter);
+      const hum = ctx.createGain(); hum.gain.value = 0; hum.connect(this.limiter);
+      const oscs = [55, 82.6, 110.4].map(f => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(hum); o.start(); return o; });
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.13; const lg = ctx.createGain(); lg.gain.value = 0.1; lfo.connect(lg); lg.connect(fb.gain); lfo.start();      // the echo swells and thins
+      this.tripFx = { send, dl, hum, oscs, lfo };
+    }
+    const f = this.tripFx;
+    f.send.gain.setTargetAtTime(0.55 * k, now, 0.4);
+    f.hum.gain.setTargetAtTime(this.muted ? 0 : 0.035 * k, now, 0.6);
+    f.dl.delayTime.setTargetAtTime(0.41 + 0.12 * k * Math.sin(now * 0.17), now, 0.8);
+    if (k <= 0.001 && f.send.gain.value < 0.002) { f.oscs.forEach(o => o.stop()); f.lfo.stop(); f.send.disconnect(); f.hum.disconnect(); this.tripFx = null; }
+  }
+
   // a looping bed through a gain, started silent
   async bed(name, url, dest) {
     const buf = await this.clip(url);
@@ -55,6 +98,7 @@ export class Ambience {
     const ceil = this.ceiling = ctx.createDynamicsCompressor();
     ceil.threshold.value = -4; ceil.knee.value = 0; ceil.ratio.value = 20; ceil.attack.value = 0.001; ceil.release.value = 0.12;
     master.connect(mf).connect(lim).connect(ceil).connect(ctx.destination);
+    this.loadFoley();
 
     // two reverbs: a short one for the open woods, a long one for stone rooms
     const makeIR = (sec, tail) => {
@@ -473,6 +517,16 @@ export class Ambience {
     this.lastStep[ground] = v;
     // a tread for everything but water: the heel's thud
     const thud = (f0, dur, gain) => burst(0.5 + r() * 0.3, 'lowpass', f0 + r() * 150, 120, 0.7, now, dur, gain + 0.3 * brisk);
+    // where there is a recording of that ground it is the step: a real foot on real leaves or gravel, over a soft
+    // heel. Now and then a twig goes under it, or (rarely) a cone. Moss keeps its own soft synthesis, with grass over it.
+    const rate = 0.93 + r() * 0.14, loud = lvl * (1 + 0.35 * brisk);
+    if (ground === 'dry' && this.foleyPlay(r() < 0.6 ? 'leaf' : 'path', under, 0.62 * loud, rate)) {
+      thud(420, 0.1, 0.2);
+      if (r() < 0.07) this.foleyPlay(r() < 0.8 ? 'twig' : 'cone', under, 0.4 * loud, rate, 0.03);
+      return;
+    }
+    if (ground === 'rock' && this.foleyPlay('gravel', under, 0.5 * loud, rate)) { thud(360, 0.08, 0.2); return; }
+    if (ground === 'wet') this.foleyPlay('grass', under, 0.22 * loud, rate * 0.92);
     switch (ground) {
       case 'dry':
         thud(480, 0.11, 0.42);

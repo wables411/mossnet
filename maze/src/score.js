@@ -1,12 +1,13 @@
 // Local records in localStorage: longest run (mazes found in one go),
 // most time survived, and the fastest time for each maze level.
+import { kept } from './store.js?v=08d9c406';
 const KEY = 'moss-maze-records-v1';
 
 function load() {
-  try { return Object.assign({ bestMazes: 0, bestTime: 0, fastest: {}, runs: 0 }, JSON.parse(localStorage.getItem(KEY) || '{}')); }
+  try { return Object.assign({ bestMazes: 0, bestTime: 0, fastest: {}, runs: 0 }, JSON.parse(kept.getItem(KEY) || '{}')); }
   catch { return { bestMazes: 0, bestTime: 0, fastest: {}, runs: 0 }; }
 }
-function save(r) { try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { /* storage blocked: records just do not persist */ } }
+function save(r) { try { kept.setItem(KEY, JSON.stringify(r)); } catch { /* storage blocked: records just do not persist */ } }
 
 export const records = {
   get() { return load(); },

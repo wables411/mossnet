@@ -7,14 +7,14 @@
 // here is a single instanced mesh or two, placed through the walkability guard,
 // standing on world.floorY, and animated for a few instances a frame at most.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { canvasTexture, lumpGeometry, withAO, disp } from './geometry.js?v=c566ec98';
-import { WALL } from './maze.js?v=c566ec98';
-import { noise3 } from './noise.js?v=c566ec98';
-import { makeCardMaterial } from './wind.js?v=c566ec98';
-import { surfaceAt } from './props.js?v=c566ec98';
-import { FINDS } from './finds.js?v=c566ec98';
-import { buildAnimal, updateAnimal } from './animals.js?v=c566ec98';
-import { buildCast, updateCast } from './cast.js?v=c566ec98';
+import { canvasTexture, lumpGeometry, withAO, disp } from './geometry.js?v=08d9c406';
+import { WALL } from './maze.js?v=08d9c406';
+import { noise3 } from './noise.js?v=08d9c406';
+import { makeCardMaterial } from './wind.js?v=08d9c406';
+import { surfaceAt } from './props.js?v=08d9c406';
+import { FINDS } from './finds.js?v=08d9c406';
+import { buildAnimal, updateAnimal } from './animals.js?v=08d9c406';
+import { buildCast, updateCast } from './cast.js?v=08d9c406';
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), E = new THREE.Euler();
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -454,6 +454,89 @@ function packModel(src, lighter) {
   };
 }
 
+// the SmertGlasses, set down on their rims with the arms open: clout goggles. A thick rounded oval frame in frosted
+// see-through lime, two smoke-grey oval lenses, a short thick bridge, wide flat temples of the same plastic with a
+// small clear hinge block at each corner; in one lens the small green light of the feed
+function glassesModel(world, rng) {
+  const frame = new THREE.MeshPhysicalMaterial({ color: 0xd8e84a, roughness: 0.42, metalness: 0, transparent: true, opacity: 0.86, transmission: 0, clearcoat: 0.5, clearcoatRoughness: 0.35, emissive: 0x4a5210, emissiveIntensity: 0.35, envMapIntensity: 1.2 });
+  const lens = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.07, metalness: 0.35, transparent: true, opacity: 0.86, envMapIntensity: 1.8 });
+  const clear = new THREE.MeshStandardMaterial({ color: 0xf2f6e4, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.55, envMapIntensity: 1.6 });
+  const lit = new THREE.MeshBasicMaterial({ color: 0x7dffa0 });
+  world.materials.push(frame, lens, clear, lit);
+  const g = new THREE.Group();
+  const RX = 0.0215, RY = 0.0175, K = 0.3;      // one lens opening: 43 by 35 mm; the rim round it is 0.3 of that again, all the way round
+  const OX = RX * (1 + 2 * K), OY = RY * (1 + 2 * K), top = OY;      // the rim's outer half-width and half-height
+  for (const sx of [-1, 1]) {
+    const cx = sx * (OX + 0.0035);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1 + K, K, 16, 48), frame); rim.scale.set(RX, RY, RY * 0.62); rim.position.set(cx, top, 0); g.add(rim);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.0028, 40), lens); glass.rotation.x = Math.PI / 2; glass.scale.set(RX * 1.08, 1, RY * 1.08); glass.position.set(cx, top, 0); g.add(glass);
+    const ox = cx + sx * (OX - 0.002);
+    const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.011, 0.01), clear); hinge.position.set(ox, top + 0.005, -0.006); g.add(hinge);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.0042, 0.014, 0.118), frame); arm.position.set(ox + sx * 0.003, top + 0.005, -0.069); arm.rotation.y = sx * 0.05; g.add(arm);
+    const tip = new THREE.Mesh(new THREE.CapsuleGeometry(0.0062, 0.02, 4, 10), frame); tip.scale.set(0.34, 1, 1); tip.position.set(ox + sx * 0.006, top - 0.004, -0.134); tip.rotation.x = 0.7; g.add(tip);
+  }
+  const bridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.0056, 0.009, 6, 12), frame); bridge.rotation.z = Math.PI / 2; bridge.position.set(0, top + RY * 0.35, 0); g.add(bridge);
+  // the feed in the right lens: three short lines of light
+  [0.007, 0, -0.007].forEach((y, i) => { const w = [0.02, 0.013, 0.017][i]; const l = new THREE.Mesh(new THREE.BoxGeometry(w, 0.002, 0.0005), lit); l.position.set(OX + 0.0035 - (0.02 - w) / 2, top + y, 0.002); g.add(l); });
+  const lie = new THREE.Group(); lie.add(g);
+  g.rotation.x = -0.12;                        // standing on the rims and the tips of the arms, tipped back a little
+  lie.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return lie;
+}
+
+// Magic mushrooms (liberty caps, near enough): a few slender pale stems out of a cushion of moss at the foot of a
+// wall, each with a small pointed caramel cap, the stems bruised blue toward the foot. Not on a pedestal: they grow
+// where moss grows. Walking up to them picks one. Returns {group, pos, update, reach} or null.
+function buildShrooms(ctx) {
+  const { rng, c, group, floorY, openCells, maze, world } = ctx;
+  let spot = null;
+  for (let t = 0; t < 200 && !spot; t++) {
+    const [x, y] = pick(rng, openCells);
+    if (x < 0 || y < 0 || x >= maze.W || y >= maze.H) continue;
+    if (Math.abs(x - maze.start.x) + Math.abs(y - maze.start.y) < 3 || (x === maze.exit.x && y === maze.exit.y)) continue;
+    const px = (x + 0.08 + rng() * 0.84) * c, pz = (y + 0.08 + rng() * 0.84) * c, dw = ctx.distToWall(px, pz);
+    if (dw > 0.16 && dw < 0.42 && !ctx.pass.inside(px, pz, 0.12)) spot = [px, pz];
+  }
+  if (!spot) return null;
+  const [px, pz] = spot, y0 = floorY(px, pz);
+  const mossM = new THREE.MeshStandardMaterial({ color: 0x4f8a2e, roughness: 1 });
+  const capM = new THREE.MeshStandardMaterial({ color: 0xd2a05a, roughness: 0.42 });
+  const gillM = new THREE.MeshStandardMaterial({ color: 0x3b2a2c, roughness: 0.9, side: THREE.DoubleSide });
+  const stemM = new THREE.MeshStandardMaterial({ color: 0xe6dfcc, roughness: 0.75 });
+  const blueM = new THREE.MeshStandardMaterial({ color: 0x6d8ea3, roughness: 0.8 });
+  world.materials.push(mossM, capM, gillM, stemM, blueM);
+  const grp = new THREE.Group();
+  // the cushion: a low mound, lumpy
+  const mg = new THREE.SphereGeometry(0.15, 18, 10), mp = mg.attributes.position;
+  for (let i = 0; i < mp.count; i++) { const x = mp.getX(i), y = mp.getY(i), z = mp.getZ(i), n = 1 + 0.16 * noise3(x * 14, y * 14, z * 14) + 0.07 * noise3(x * 45, y * 45, z * 45); mp.setXYZ(i, x * n, Math.max(-0.01, y * 0.34 * n), z * n * 0.85); }
+  mg.computeVertexNormals();
+  const moss = new THREE.Mesh(mg, mossM); moss.receiveShadow = true; grp.add(moss);
+  // the caps: a pointed bell, its edge a little rolled; the dark gills under it
+  const prof = [[0, 1.15], [0.1, 1.08], [0.22, 0.88], [0.5, 0.56], [0.8, 0.26], [0.97, 0.06], [1, 0], [0.96, -0.04]].map(([r, y]) => new THREE.Vector2(r, y));
+  const capG = new THREE.LatheGeometry(prof, 12), gillG = new THREE.CircleGeometry(0.95, 12); gillG.rotateX(Math.PI / 2);
+  const n = 4 + Math.floor(rng() * 3);
+  for (let i = 0; i < n; i++) {
+    const a = rng() * Math.PI * 2, rr = 0.015 + rng() * 0.075, h = 0.05 + rng() * 0.055, cr = 0.008 + rng() * 0.007;
+    const one = new THREE.Group();
+    one.position.set(Math.cos(a) * rr, 0.045 * Math.cos(rr / 0.15 * Math.PI / 2), Math.sin(a) * rr * 0.85);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0024, h, 6), stemM); stem.position.y = h / 2; one.add(stem);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.003, h * 0.3, 6), blueM); foot.position.y = h * 0.15; one.add(foot);
+    const cap = new THREE.Mesh(capG, capM); cap.scale.set(cr, cr * (0.9 + rng() * 0.4), cr); cap.position.y = h - cr * 0.1; one.add(cap);
+    const gill = new THREE.Mesh(gillG, gillM); gill.scale.setScalar(cr); gill.position.y = h - cr * 0.1; one.add(gill);
+    one.rotation.set((rng() - 0.5) * 0.5, rng() * 6.28, (rng() - 0.5) * 0.5);
+    one.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    grp.add(one);
+  }
+  grp.position.set(px, y0 - 0.005, pz); grp.scale.setScalar(1.5);      // (half as big again as life: they have to be seen from standing)
+  // a faint glow over them, so that they can be found: stronger after dark
+  const night = Math.max(world.weather.night || 0, 0.6 * (world.weather.dusk || 0));
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: world.glowTex, color: 0xc9b8ff, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  halo.position.set(0, 0.11, 0); halo.scale.set(0.34, 0.34, 1); grp.add(halo);
+  group.add(grp);
+  const update = now => { halo.material.opacity = (0.07 + 0.06 * (0.5 + 0.5 * Math.sin(now * 1.3))) * (0.6 + 0.8 * night); };
+  return { group: grp, pos: new THREE.Vector3(px, y0, pz), update, reach: 0.62 };
+}
+
 // a pickup on its pedestal beside the way, leaning with the pedestal's top; a warm light and a soft halo over it
 // after dark so it reads from the corridor as something worth walking to. Returns {group, pos, update, reach} or null
 function buildPickup(ctx, kit, model) {
@@ -569,6 +652,10 @@ export function buildWhimsy(ctx, kit) {
   if (ctx.wantTorch) out.torch = buildPickup(ctx, kit, torchModel);
   // --- a pack of cigarettes, from the third maze on, whenever he has none
   if (ctx.wantCigs && ctx.cigPack) out.cigs = buildPickup(ctx, kit, packModel(ctx.cigPack, ctx.cigLighter));
+  // --- the SmertGlasses, in the Williamson Tunnels until they are found
+  if (ctx.wantSpecs) out.specs = buildPickup(ctx, kit, glassesModel);
+  // --- magic mushrooms on a cushion of moss by a wall, from the second maze on (last, so nothing else moves for them)
+  if (ctx.wantShroom) out.shroom = buildShrooms(ctx);
 
   return out;
 }
@@ -582,6 +669,8 @@ export function updateWhimsy(w, dt, player, now, hooks = {}) {
   if (w.book) w.book.update(now);
   if (w.torch) w.torch.update(now);
   if (w.cigs) w.cigs.update(now);
+  if (w.specs) w.specs.update(now);
+  if (w.shroom) w.shroom.update(now);
   // snails creep; their trails lengthen behind them
   if (w.snails) {
     const { items, mesh, trail, size } = w.snails;

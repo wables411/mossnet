@@ -1,31 +1,36 @@
 // Lost in the Moss (the 3D moss maze): boot, the level flow, the landing page and the HUD.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { generateMaze, mulberry32, difficulty } from './maze.js?v=c566ec98';
-import { Player, EYE } from './player.js?v=c566ec98';
-import { Canopy, Body } from './shadow.js?v=c566ec98';
-import { World } from './world.js?v=c566ec98';
-import { makeSky } from './sky.js?v=c566ec98';
-import { Post } from './post.js?v=c566ec98';
-import { Particles } from './particles.js?v=c566ec98';
-import { Ambience } from './audio.js?v=c566ec98';
-import { records, fmtTime } from './score.js?v=c566ec98';
-import { Textures, makeStrandTexture } from './materials.js?v=c566ec98';
-import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=c566ec98';
-import { wind } from './wind.js?v=c566ec98';
-import { Shoots } from './shoots.js?v=c566ec98';
-import { Governor } from './governor.js?v=c566ec98';
-import { Models } from './models.js?v=c566ec98';
-import { updateWhimsy } from './whimsy.js?v=c566ec98';
-import { Book, drawBookIcon } from './book.js?v=c566ec98';
-import { Finds, FINDS, FIND_ORDER } from './finds.js?v=c566ec98';
-import { Satchel } from './satchel.js?v=c566ec98';
-import { Flashlight, TORCH_ANGLE } from './torch.js?v=c566ec98';
-import { Hands, POSES, HOLD, LIGHT, MOTION } from './hands.js?v=c566ec98';
-import { Handheld, remiliaToken } from './handheld.js?v=c566ec98';
+import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=08d9c406';
+import { Player, EYE } from './player.js?v=08d9c406';
+import { Canopy, Body } from './shadow.js?v=08d9c406';
+import { World } from './world.js?v=08d9c406';
+import { makeSky } from './sky.js?v=08d9c406';
+import { Post } from './post.js?v=08d9c406';
+import { Particles } from './particles.js?v=08d9c406';
+import { Ambience } from './audio.js?v=08d9c406';
+import { records, fmtTime } from './score.js?v=08d9c406';
+import { Textures, makeStrandTexture } from './materials.js?v=08d9c406';
+import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=08d9c406';
+import { wind } from './wind.js?v=08d9c406';
+import { Shoots } from './shoots.js?v=08d9c406';
+import { Governor } from './governor.js?v=08d9c406';
+import { Models } from './models.js?v=08d9c406';
+import { updateWhimsy } from './whimsy.js?v=08d9c406';
+import { Book, drawBookIcon } from './book.js?v=08d9c406';
+import { Finds, FINDS, FIND_ORDER } from './finds.js?v=08d9c406';
+import { Satchel } from './satchel.js?v=08d9c406';
+import { Flashlight, TORCH_ANGLE } from './torch.js?v=08d9c406';
+import { Hands, POSES, HOLD, LIGHT, MOTION, handFoley } from './hands.js?v=08d9c406';
+import { Handheld, remiliaToken } from './handheld.js?v=08d9c406';
 import { mountReport } from '../report.js?v=4934f950';
-import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=c566ec98';
-import { Cloud } from './cloud.js?v=c566ec98';
-import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=c566ec98';
+import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=08d9c406';
+import { Cloud } from './cloud.js?v=08d9c406';
+import { gated, guest, kept, rnSession } from './store.js?v=08d9c406';
+import { Specs } from './specs.js?v=08d9c406';
+import { PERKS, readPerks } from './perks.js?v=08d9c406';
+import { Trip } from './trip.js?v=08d9c406';
+import { GLOVES, gloveOf, glovesHeld } from './gloves.js?v=08d9c406';
+import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=08d9c406';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -136,6 +141,18 @@ $('#set-controls').addEventListener('change', e => { settings.controls = e.targe
 $('#set-look').addEventListener('change', e => { settings.look = e.target.checked; applySettings(); });
 $('#set-asmr').addEventListener('change', e => { settings.asmr = e.target.checked; applySettings(); });
 $('#set-clean').addEventListener('change', e => { settings.clean = e.target.checked; applySettings(); });
+// --- gloves (gloves.js). Which pair he wears is a setting of this device; which pairs there are to choose from is
+// earned: the first, and one for each maze got out of. A pair not earned (a guest, a new device before its account
+// has been read) is not worn, but the choice is kept for when it is.
+const myGloves = () => glovesHeld(records.get());
+function showGloves() { $('#gloves-row').textContent = `gloves \u00b7 ${gloveOf(hands.glove).name.toLowerCase()} \u00b7 ${myGloves().length} of ${GLOVES.length}`; }
+function syncGloves() { const g = myGloves().find(x => x.id === settings.glove) || GLOVES[0]; if (hands.glove !== g.id) hands.setGlove(g.id); showGloves(); }
+function nextGloves() {
+  const l = myGloves(), g = l[(Math.max(0, l.findIndex(x => x.id === hands.glove)) + 1) % l.length];
+  settings.glove = g.id; hands.setGlove(g.id); applySettings(); showGloves();
+  toast(l.length > 1 ? `gloves \u00b7 ${g.name.toLowerCase()}` : 'one pair so far \u00b7 each maze you get out of gives another');
+}
+$('#gloves-row').addEventListener('click', nextGloves);
 $('#settings-open').addEventListener('click', () => setMode('settings'));
 $('#settings-done').addEventListener('click', () => setMode('paused'));
 // the dev notes: the board of comments, suggestions, requests and ideas (notes.js, the same board as on its own page),
@@ -218,16 +235,18 @@ const satchel = new Satchel($, {
   held: () => [
     hands.holding('device') && { kind: 'device', name: 'Handheld', where: 'left hand', verb: 'Put away' },
     hands.holding('torch') && { kind: 'torch', name: 'Hand torch', where: 'right hand, lit', verb: 'Switch off' },
-    hands.holding('cig') && { kind: 'cigs', name: 'Cigarette', where: 'lit', verb: 'Put out' },
+    hands.holding('cig') && { kind: 'cigs', name: 'Cigawrette', where: 'lit', verb: 'Put out' },
     hands.knife.out && { kind: 'razor', name: 'Barber\'s razor', where: 'right hand, open', verb: 'Put away' },
+    specs.on && { kind: 'glasses', name: 'SmertGlasses', where: 'on your face', verb: 'Take off' },
   ].filter(Boolean),
   stats: () => {
     const r = records.get(), fast = r.fastest && r.fastest[state.level];
     return [
-      ['This walk'], ['Maze', state.level], ['Place', state.loc ? state.loc.name : '-'], ['Time in this maze', fmtTime(state.mazeTime)], ['Time since you came in', fmtTime(state.runTime)],
-      ['Finds this walk', `${[...finds.seen].length}`], ['Finds on all walks', `${new Set([...Object.keys(finds.ever), ...finds.seen]).size}`], ['Bugs in the book', `${beetles.book.count()}/${beetles.book.total()}`], ['Things carried', `${satchel.count()}`],
-      ['Saved'], [cloud.status.text || 'on this device', ''],
-      ['All walks'], ['Walks begun', r.runs || 0], ['Deepest maze reached', r.bestMazes || 0], ['Longest time inside', fmtTime(r.bestTime || 0)], [`Fastest out of maze ${state.level}`, fast ? fmtTime(fast) : '-'],
+      ['This run'], ['Maze', state.level], ['Place', state.loc ? state.loc.name : '-'], ['Time in this maze', fmtTime(state.mazeTime)], ['Total time', fmtTime(state.runTime)],
+      ['Finds', `${[...finds.seen].length}`], ['Items', `${satchel.count()}`],
+      ['Save'], [cloud.status.text || 'saved on this device', ''],
+      ['All time'], ['Runs started', r.runs || 0], ['Deepest maze', r.bestMazes || 0], ['Longest run', fmtTime(r.bestTime || 0)], [`Best time, maze ${state.level}`, fast ? fmtTime(fast) : '-'],
+      ['Finds', `${new Set([...Object.keys(finds.ever), ...finds.seen]).size}`], ['Bugs caught', `${beetles.book.count()}/${beetles.book.total()}`],
     ];
   },
   // one small true thing hidden in each place, and the Radbros grown into the walls: red until found, green after
@@ -243,19 +262,29 @@ const satchel = new Satchel($, {
     { label: 'Sound', value: ambience.muted ? 'Off' : 'On', run: () => { ambience.setMuted(!ambience.muted); $('#mute').textContent = ambience.muted ? 'sound off' : 'sound on'; } },
     { label: '3D sound', value: settings.asmr !== false ? 'On' : 'Off', run: () => { settings.asmr = settings.asmr === false; applySettings(); } },
     { label: 'Clean screen', value: settings.clean ? 'On' : 'Off', run: () => { settings.clean = !settings.clean; applySettings(); } },
+    { label: 'Gloves', value: gloveOf(hands.glove).name, run: () => nextGloves() },
     { label: 'Journal', value: 'Open', run: () => { if (!book.found) { satchel.say('You have not found the book yet.'); return; } const f = satchel.from; satchel.close(true); openBook(f, true); } },
     { label: 'All settings', value: 'Open', run: () => { satchel.close(true); setMode('settings'); } },
     { label: 'Report a bug or an idea', value: 'Open', run: () => { satchel.close(true); showNotes(true); } },
   ],
-  verb: it => (it.kind === 'razor' ? (hands.knife.out ? 'Put away' : 'Draw') : it.kind === 'torch' ? (state.torchOn ? 'Switch off' : 'Switch on') : it.kind === 'written' ? 'Read' : it.kind === 'cigs' || it.kind === 'lighter' ? (hands.holding('cig') ? 'Put out' : it.kind === 'lighter' ? 'Light one' : 'Smoke') : it.kind === 'device' ? (!hands.holding('device') ? 'Take out' : 'Put away') : 'Write in'),
+  perkName: set => (PERKS.find(p => p.set === set) || {}).name || set,
+  // how a thing not yet his is come by: the collection that gives it, and whether it lies somewhere in the mazes
+  lockHow: kind => {
+    const P = PERKS.find(p => (kind === 'book' ? p.book : p.items.some(i => i.kind === kind))), wild = kind !== 'razor';
+    return P ? `Hold 1x ${P.name.toLowerCase()} to unlock${wild ? ', or discover in the wild' : ''}.` : 'Discover in the wild.';
+  },
+  verb: it => (it.kind === 'glasses' ? (specs.on ? 'Take off' : 'Put on') : it.kind === 'razor' ? (hands.knife.out ? 'Put away' : 'Draw') : it.kind === 'torch' ? (state.torchOn ? 'Switch off' : 'Switch on') : it.kind === 'written' ? 'Read' : it.kind === 'shroom' ? 'Eat' : it.kind === 'lighter' ? 'Flick' : it.kind === 'cigs' ? (hands.holding('cig') ? 'Put out' : 'Smoke') : it.kind === 'device' ? (!hands.holding('device') ? 'Take out' : 'Put away') : 'Write in'),
   onClose: from => returnTo(from),
   onUse: (it, i, from) => {
     if (it.kind === 'book') { satchel.close(true); book.view = { kind: 'quill', page: book.state.quill.page }; openBook(from, true); }
     else if (it.kind === 'written') { satchel.close(true); book.view = { kind: 'read', book: it.book, page: -1 }; openBook(from, true); }
     else if (it.kind === 'torch') { toggleTorch(); if (satchel.isOpen) satchel.drawPage(); }
-    else if (it.kind === 'cigs' || it.kind === 'lighter') { toggleSmoke(); satchel.close(); }
+    else if (it.kind === 'cigs') { toggleSmoke(); satchel.close(); }
+    else if (it.kind === 'lighter') { satchel.close(); flickLighter(); }
+    else if (it.kind === 'shroom') { satchel.close(); eatShroom(i); }
     else if (it.kind === 'device') { toggleDevice(); satchel.close(); }
     else if (it.kind === 'razor') { toggleRazor(); satchel.close(); }
+    else if (it.kind === 'glasses') { satchel.close(); toggleSpecs(); }
   },
 });
 function returnTo(from) { if (from === 'landing') setMode('landing'); else if (from === 'paused') setMode('paused'); else begin(); }
@@ -320,14 +349,43 @@ function toggleSmoke() {
   if (it.n <= 0) { satchel.remove(i); toast('the last one'); } else { satchel.save(); satchel.render(); toast(`${it.n} left in the pack`); }
 }
 hands.onStub = () => toast('smoked down to the filter');
+// --- the SmertGlasses (specs.js): V puts them on and takes them off. On, RemiliaNET's chat scrolls up the side of the
+// view while he walks. They need a RemiliaNET sign-in to have anything to show: put on without one, he is asked.
+const specs = new Specs($('#specs'), handheld);
+function toggleSpecs() {
+  if (!satchel.has('glasses')) { toast('no glasses'); return; }
+  const on = !specs.on;
+  specs.wear(on); ambience.cloth(on); toast(on ? 'glasses on' : 'glasses off');
+  if (on && state.mode === 'playing' && !handheld.demo) remiliaToken().catch(() => null).then(t => { if (!t && specs.on && state.mode === 'playing') askSignIn(); });
+}
+function askSignIn() { $('#ask-note').textContent = ''; setMode('ask'); if (player.locked) document.exitPointerLock(); }
+$('#ask-signin').addEventListener('click', () => {
+  if (!gated) { $('#ask-note').textContent = 'this copy has no sign-in \u00b7 play at mossmossmoss.quest/maze'; return; }
+  // the walk is kept for the way back (a guest's too: it rides in this tab), and the glasses go back on
+  saveWalk(true); try { sessionStorage.setItem('maze-specs', '1'); } catch { /* private mode */ }
+  $('#ask-note').textContent = 'to RemiliaNET to sign in'; toFrontPage('signin=remilia');
+});
+$('#ask-later').addEventListener('click', () => begin());
+$('#ask-x').addEventListener('click', () => begin());
+// walking up to the glasses on their stump picks them up
+function checkSpecs() {
+  const t = world.whimsy && world.whimsy.specs;
+  if (!t || satchel.has('glasses')) return;
+  if (Math.hypot(player.pos.x - t.pos.x, player.pos.z - t.pos.z) > (t.reach || 0.6)) return;
+  if (satchel.add({ kind: 'glasses' }) < 0) return;
+  world.group.remove(t.group); world.whimsy.specs = null;
+  ambience.pickup(); cloud.touch(true);
+  toast(coarse ? 'SmertGlasses' : 'SmertGlasses \u00b7 V to put them on');
+}
 // the phone's buttons for what the keys do: each shows only when it has something to do
-const acts = { razor: $('#act-razor'), heavy: $('#act-heavy'), inspect: $('#act-inspect'), torch: $('#act-torch'), smoke: $('#act-smoke'), device: $('#act-device'), page: $('#act-page'), write: $('#act-write'), snap: $('#act-snap') };
+const acts = { specs: $('#act-specs'), razor: $('#act-razor'), heavy: $('#act-heavy'), inspect: $('#act-inspect'), torch: $('#act-torch'), smoke: $('#act-smoke'), device: $('#act-device'), page: $('#act-page'), write: $('#act-write'), snap: $('#act-snap') };
 acts.torch.addEventListener('click', () => { if (state.mode === 'playing') toggleTorch(); });
 acts.smoke.addEventListener('click', () => { if (state.mode === 'playing') toggleSmoke(); });
 acts.device.addEventListener('click', () => { if (state.mode === 'playing') toggleDevice(); });
 acts.page.addEventListener('click', () => { if (state.mode === 'playing' && hands.holding('device')) { handheld.nextPage(); hands.deviceUp = true; ambience.pageTurn(); } });
 acts.write.addEventListener('click', () => { if (state.mode === 'playing' && hands.holding('device')) handheld.type(true); });
 acts.snap.addEventListener('click', () => snap());
+acts.specs.addEventListener('click', () => { if (state.mode === 'playing') toggleSpecs(); });
 acts.razor.addEventListener('click', () => { if (state.mode === 'playing') toggleRazor(); });
 acts.heavy.addEventListener('click', () => { if (state.mode === 'playing') hands.knife.ask('heavy'); });
 acts.inspect.addEventListener('click', () => { if (state.mode === 'playing') hands.knife.ask('inspect'); });
@@ -340,12 +398,43 @@ function showActs() {
   acts.device.classList.toggle('on', true); acts.device.classList.toggle('lit', out);
   acts.page.classList.toggle('on', out); acts.write.classList.toggle('on', out && handheld.page === 'chat');
   acts.snap.classList.toggle('on', true);
+  acts.specs.classList.toggle('on', satchel.has('glasses')); acts.specs.classList.toggle('lit', specs.on);
 }
 hands.onStrike = () => ambience.lighter();
+// the lighter by itself: flipped open, struck, held alight, snapped shut (hands.js flick). Z, or the lighter in the satchel
+function flickLighter() {
+  if (!satchel.has('lighter')) { toast('no lighter'); return; }
+  if (hands.fidget || hands.lightUp) return;
+  if (!hands.flick()) toast('hands full');
+}
+// --- the magic mushroom (trip.js): one grows somewhere in each maze from the second on; walking up to it picks it,
+// and it stays in the satchel until it is eaten
+const trip = new Trip(), FOV0 = camera.fov;
+function checkShroom() {
+  const t = world.whimsy && world.whimsy.shroom;
+  if (!t) return;
+  if (Math.hypot(player.pos.x - t.pos.x, player.pos.z - t.pos.z) > (t.reach || 0.6)) return;
+  const i = satchel.slots.findIndex(s => s && s.kind === 'shroom');
+  if (i >= 0) { satchel.slots[i].n = (satchel.slots[i].n ?? 1) + 1; satchel.save(); satchel.render(); }
+  else if (satchel.add({ kind: 'shroom', n: 1 }) < 0) return;
+  world.group.remove(t.group); world.whimsy.shroom = null;
+  ambience.pickup(); ambience.foleyPlay('root', null, 0.5);
+  toast('Magic mushroom \u00b7 eat it from the satchel');
+}
+function eatShroom(i) {
+  const it = satchel.slots[i]; if (!it || it.kind !== 'shroom') return;
+  it.n = (it.n ?? 1) - 1;
+  if (it.n <= 0) satchel.remove(i); else { satchel.save(); satchel.render(); }
+  ambience.foleyPlay('rustle', null, 0.35, 1.5); ambience.foleyPlay('rustle', null, 0.3, 1.7, 0.45);
+  const again = trip.on;
+  trip.start();
+  setTimeout(() => toast(again ? 'another one' : 'eaten \u00b7 it comes on slowly'), 300);
+}
 hands.onSound = name => {
   if (name === 'lid') ambience.lighterOpen(); else if (name === 'lidShut') ambience.lighterClose();
   else if (name === 'firstDraw') ambience.crackle(0.9, 0.8); else if (name === 'draw') ambience.crackle(2.0, 1);
   else if (name === 'exhale') ambience.exhale(2.8); else if (name === 'ash') ambience.ashTap();
+  else handFoley(ambience, name);
 };
 handheld.onKey = () => ambience.keyBlip();
 // walking up to a pack of cigarettes picks it up
@@ -357,9 +446,12 @@ function checkCigs() {
   if (!satchel.has('lighter')) satchel.add({ kind: 'lighter' });   // the lighter lies with the pack
   world.group.remove(t.group); world.whimsy.cigs = null;
   ambience.pickup();
-  toast(coarse ? 'Cigarettes and a lighter' : 'Cigarettes and a lighter · C to smoke');
+  toast(coarse ? 'Cigawrettes and a lighter' : 'Cigawrettes and a lighter · C to smoke');
 }
 function playerName() {
+  // a name is kept with a RemiliaNET sign-in, and is that account's handle; a guest has none
+  try { const h = doors.handle || (cloud.tokens.find(t => t.handle) || {}).handle; if (h) return String(h); } catch { /* asked before the doors are up */ }
+  if (gated) return '';
   try { const n = localStorage.getItem('moss-maze-name'); if (n) return n; } catch { /* storage blocked */ }
   try { const s = JSON.parse(localStorage.getItem('mossquest.save') || 'null'); if (s && s.name) return String(s.name); } catch { /* no game save */ }
   return '';
@@ -377,7 +469,8 @@ document.body.classList.toggle('hasbook', book.found);
 satchel.sync(book);
 drawBookIcon($('#book-btn-art'));
 $('#book-btn').addEventListener('click', () => openBook('playing'));
-function toast(text) { const t = $('#toast'); t.textContent = text; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
+function toast(text) { if (satchel.isOpen) { satchel.say(text); return; }      // the satchel is over the view: it says it itself, on its own line
+  const t = $('#toast'); t.textContent = text; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
 // walking over the book on the floor picks it up
 // walking up to the torch on its stump in the second maze picks it up: it goes in the satchel, and after dark it is lit
 function checkTorch() {
@@ -557,14 +650,16 @@ function checkFind() {
   if (to.dot(fwd) > 0.9) foundFind(f);
 }
 
-async function newLevel(level) {
+async function newLevel(level, o = {}) {
   state.level = level; state.mazeTime = 0;
   beetles.clear(); world._bugOthers = null;
   const G = state.gallery;      // (null in the maze)
   const loc = state.loc = G ? G.loc : locationFor(level);
   const d = state.diff = difficulty(level, 0, loc);
   if (G) { d.curtains = 0; d.zones = 1; }      // nothing hung across a room whose walls are for looking at
-  const rng = mulberry32(G ? G.seed : ((forcedSeed ? parseInt(forcedSeed, 10) : Date.now()) ^ (level * 2654435761)) >>> 0);
+  // the maze and its weather grow from one number, so a walk left off can be found again as it was (saveWalk)
+  const seed = state.seed = G ? G.seed : o.seed ?? (((forcedSeed ? parseInt(forcedSeed, 10) : Date.now()) ^ (level * 2654435761)) >>> 0);
+  const rng = mulberry32(seed);
   state.maze = G ? galleryRoom(G.items.length, d.cell) : generateMaze(d.rooms, d.rooms, rng, { braid: d.braid, zones: d.zones, straight: d.straight, room: d.room, gap: d.gap });
   const weather = state.weather = rollWeather(loc, rng);
   if (forcedTime && ['day', 'dusk', 'night'].includes(forcedTime)) Object.assign(weather, { time: forcedTime, night: forcedTime === 'night' ? 1 : forcedTime === 'dusk' ? 0.55 : 0, dusk: forcedTime === 'dusk' ? 1 : 0 });
@@ -585,8 +680,10 @@ async function newLevel(level) {
   // the book waits on a stump in the first maze until it has been found; the stump scan comes with it
   const wantBook = !G && level === 1 && !book.found, wantTorch = !G && level === 2 && !satchel.has('torch');
   const wantCigs = !G && level >= 3 && !satchel.has('cigs') && !!hands.pack;
-  const [scans, pedestal] = await Promise.all([models.loadAll(modelsFor(loc)), wantBook || wantTorch || wantCigs ? models.load('tree_stump_01') : null, textures.ensure(neededTextures(loc))]);
-  world.build(state.maze, state.diff, rng, loc, weather, scans, { wantBook, wantTorch, wantCigs, cigPack: hands.pack, cigLighter: hands.lighterWorld, pedestal });
+  const wantSpecs = !G && loc.id === 'williamson' && !satchel.has('glasses');
+  const wantShroom = !G && level >= 2;      // a magic mushroom grows somewhere in every maze after the first      // the SmertGlasses wait in the tunnels
+  const [scans, pedestal] = await Promise.all([models.loadAll(modelsFor(loc)), wantBook || wantTorch || wantCigs || wantSpecs ? models.load('tree_stump_01') : null, textures.ensure(neededTextures(loc))]);
+  world.build(state.maze, state.diff, rng, loc, weather, scans, { wantBook, wantTorch, wantCigs, wantSpecs, wantShroom, cigPack: hands.pack, cigLighter: hands.lighterWorld, pedestal });
   beetles.clear(); world._bugOthers = null;      // (again: nothing from the old place's walls)
   // the leaves overhead cast the flecks now, so the materials stop painting them; under cloud the shadows go soft
   canopy.setPlace(loc);
@@ -624,7 +721,7 @@ async function newLevel(level) {
   torch.setLevel(satchel.has('torch'), weather.night); state.torchOn = torch.on;
   particles.setFireflies(weather.night > 0.4 && loc.fireflies ? loc.fireflies * (weather.night > 0.8 ? 1 : 0.5) : 0, world);
   ambience.setProfile(loc.sound, loc.ground, weather);
-  $('#hud-level').textContent = G ? 'GALLERY' : `MAZE ${String(level).padStart(2, '0')}`;
+  $('#hud-level').textContent = G ? 'GALLERY' : `MAZE ${String(level).padStart(2, '0')}${state.replay ? ' \u00b7 REPLAY' : ''}`;
   $('#hud-hint').textContent = G ? `${G.hung.hung} picture${G.hung.hung === 1 ? '' : 's'} \u00b7 ${G.owners.map(shortWallet).join(' \u00b7 ')}` : 'find the way out';
   $('#quit').textContent = G ? 'leave the gallery' : 'leave the maze';
   $('#hud-place').textContent = loc.name;
@@ -641,12 +738,16 @@ function setMode(m) {
   document.body.dataset.mode = m;
   player.enabled = m === 'playing';
   if (m === 'paused') {
+    if (was === 'playing') saveWalk(true);      // a pause is a good moment to keep where he is
+    showGloves();
     // where you are, at the head of the pause screen
     const G = state.gallery;
     $('#paused-where').textContent = G ? `the gallery \u00b7 ${G.hung ? G.hung.hung : G.items.length} pictures \u00b7 ${state.loc.name.toLowerCase()}` : `maze ${state.level} \u00b7 ${state.loc ? state.loc.name.toLowerCase() : ''} \u00b7 ${fmtTime(state.mazeTime)} in this maze`;
     if (was !== 'settings' && menus.paused) menus.paused.reset();      // (back from the settings, the cursor stays on "settings")
   }
   if (m === 'settings' && menus.settings) menus.settings.reset();
+  if ((m === 'ask' || m === 'replay') && menus[m]) menus[m].reset();
+  if (m === 'landing') showMenu();
 }
 
 // --- landing / pause UI
@@ -658,20 +759,123 @@ function setMode(m) {
   textures.onProgress = null;   // later places load quietly: the count is only for the first
   $('#load').textContent = '';
   $('#enter').disabled = false; $('#gallery-open').disabled = false;
-  showRecords();
   setMode('landing');
   applySettings();
 })();
 // --- account saves (cloud.js): the same account the site's Moss Quest saves to
 const cloud = new Cloud({
-  onApply: () => { satchel.reload(); book.reload(); satchel.sync(book); beetles.book.reload(); finds.reload(); showRecords(); },
+  onApply: () => { satchel.reload(); book.reload(); satchel.sync(book); document.body.classList.toggle('hasbook', book.found); beetles.book.reload(); finds.reload(); showMenu(); },
   onStatus: (text, kind) => { for (const el of document.querySelectorAll('.save-line')) { el.textContent = text; el.dataset.kind = kind; } },
   onDoors: () => showDoors(),
 });
-cloud.start();
+// --- where the walk has got to: which maze, the number it grew from, where he stands in it. Kept as the rest is
+// (store.js: with the account for a signed-in player, in the tab for a guest), so the start screen can offer to
+// go on from there. A replay and the gallery are not the walk and do not move it.
+const WALK_KEY = 'moss-maze-walk-v1';
+function readWalk() { try { const w = JSON.parse(kept.getItem(WALK_KEY) || 'null'); return w && w.level >= 1 && Number.isFinite(w.seed) ? w : null; } catch { return null; } }
+function saveWalk(now) {
+  if (!state.walking || state.gallery || state.replay || !state.maze) return;
+  const w = { t: Date.now(), level: state.level, seed: state.seed, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yaw: +player.yaw.toFixed(3), mazeTime: Math.round(state.mazeTime), runTime: Math.round(state.runTime) };
+  try { kept.setItem(WALK_KEY, JSON.stringify(w)); } catch { /* storage blocked */ }
+  if (now) cloud.touch(true);
+}
+addEventListener('pagehide', () => saveWalk());      // (before the account's own parting send, which cloud.start() sets up next)
+// go on from where the walk was left: the same maze grown again from its number, and the spot he stood on if that
+// is still open ground
+async function continueWalk() {
+  const w = readWalk(); if (!w || state.busy || state.mode !== 'landing') return;
+  state.busy = true; menuSay(`back to maze ${w.level}`);
+  try {
+    ambience.start(); ambience.resume();
+    state.replay = null; state.gallery = null;
+    await newLevel(w.level, { seed: w.seed });
+    const c = state.diff.cell, m = state.maze, gx = Math.floor(w.x / c), gz = Math.floor(w.z / c);
+    const open = Number.isFinite(w.x) && Number.isFinite(w.z) && gx >= 0 && gz >= 0 && gx < m.W && gz < m.H && m.grid[gz * m.W + gx] !== WALL && !(gx === m.exit.x && gz === m.exit.y);
+    if (open && !player.obstacles.some(([ox, oz, r]) => Math.hypot(w.x - ox, w.z - oz) < r + 0.25)) { player.pos.x = w.x; player.pos.z = w.z; if (Number.isFinite(w.yaw)) player.yaw = player.cyaw = w.yaw; }
+    state.mazeTime = w.mazeTime || 0; state.runTime = w.runTime || 0; state.walking = true;
+    menuSay('');
+    begin();
+    try { if (sessionStorage.getItem('maze-specs')) { sessionStorage.removeItem('maze-specs'); if (satchel.has('glasses') && !specs.on) toggleSpecs(); } } catch { /* private mode */ }
+  } catch (err) { console.error(err); menuSay('that walk could not be opened'); }
+  finally { state.busy = false; }
+}
+// walk a maze already got out of, again: that one maze, against the best time; the walk left off stays where it is
+async function replay(level) {
+  if (state.busy) return;
+  state.busy = true; $('#replay-note').textContent = `to maze ${level}`;
+  try {
+    ambience.start(); ambience.resume();
+    state.gallery = null; state.walking = false; state.replay = level;
+    await newLevel(level);
+    state.runTime = 0; $('#replay-note').textContent = '';
+    begin();
+  } catch (err) { console.error(err); state.replay = null; $('#replay-note').textContent = 'that maze could not be opened'; }
+  finally { state.busy = false; }
+}
+function openReplay() {
+  const r = records.get(), list = $('#replay-list');
+  list.innerHTML = '';
+  for (const n of Object.keys(r.fastest || {}).map(Number).filter(n => n > 0).sort((a, b) => a - b)) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'row';
+    b.textContent = `maze ${n} \u00b7 ${locationFor(n).name.toLowerCase()} \u00b7 ${fmtTime(r.fastest[n])}`;
+    b.addEventListener('click', () => replay(n));
+    list.appendChild(b);
+  }
+  $('#replay-note').textContent = '';
+  setMode('replay');
+}
+$('#continue').addEventListener('click', continueWalk);
+$('#replay-open').addEventListener('click', openReplay);
+$('#replay-done').addEventListener('click', () => setMode('landing'));
+$('#replay-x').addEventListener('click', () => setMode('landing'));
+
+// --- perks (perks.js): a gift in the satchel for each of the site's moss collections the connected wallet holds one
+// of. Asked of the chains on each visit: a gift is given while the collection is held and taken back when it is not
+// (never on a day the chain could not be read).
+const perks = { owners: [], held: {}, unread: [], state: 'none', at: 0 };      // state: none (no wallet) | ok | down
+function givePerk(P) {
+  let n = 0;
+  for (const it of P.items) if (!satchel.has(it.kind) && satchel.add({ ...it, perk: P.set }) >= 0) n++;
+  if (P.book && !book.found) {
+    book.state.found = true; book.state.perk = P.set; book.save(); satchel.sync(book); n++;
+    document.body.classList.add('hasbook');
+    const b = world.whimsy && world.whimsy.book; if (b) { world.group.remove(b.group); world.whimsy.book = null; }      // the one on the stump is not needed now
+  }
+  if (n && P.items.some(i => i.kind === 'torch')) { torch.setLevel(true, state.night || 0); state.torchOn = torch.on; }
+  return n;
+}
+function takePerk(P) {
+  let n = satchel.dropPerk(P.set);
+  if (P.book && book.state.perk === P.set) {
+    book.state.found = false; book.state.perk = null; book.save(); n++;
+    document.body.classList.remove('hasbook');
+    const i = satchel.slots.findIndex(x => x && x.kind === 'book'); if (i >= 0) satchel.remove(i);
+  }
+  if (!n) return 0;
+  // what is no longer his is not left in his hands
+  if (!satchel.has('torch')) { torch.setLevel(false, state.night || 0); state.torchOn = torch.on; }
+  if (!satchel.has('razor') && hands.knife.out) hands.set('razor', false);
+  if (!satchel.has('cigs') && hands.holding('cig')) hands.set('cig', false);
+  return n;
+}
+async function checkPerks() {
+  const owners = galleryWallets(params, !gated);
+  perks.owners = owners; perks.at = Date.now();
+  if (!owners.length) { perks.held = {}; perks.unread = []; perks.state = 'none'; }
+  else {
+    try { const r = await readPerks(owners); perks.held = r.held; perks.unread = r.unread; perks.state = 'ok'; }
+    catch { perks.state = 'down'; return; }      // the site could not be asked: everything stays as it is
+  }
+  const gave = [];
+  for (const P of PERKS) {
+    if ((perks.held[P.set] || 0) > 0) { if (givePerk(P)) gave.push(P); }
+    else if (!perks.unread.includes(P.set)) takePerk(P);
+  }
+  if (gave.length && state.mode === 'landing') menuSay(`in your satchel \u00b7 ${gave.map(P => P.gives).join(' \u00b7 ')}`);
+}
 function showRecords() {
   const r = records.get();
-  $('#who').textContent = doors.handle ? `@${doors.handle}` : (playerName() || '');
+  $('#who').textContent = playerName() ? `@${playerName()}` : '';
   $('#records').textContent = (r.bestMazes ? `deepest maze ${r.bestMazes} \u00b7 longest time inside ${fmtTime(r.bestTime)}` : 'no walks yet') + ` \u00b7 bugs ${beetles.book.count()}/${beetles.book.total()}`;
 }
 // --- the gallery (gallery.js): the visitor's own pictures on the walls of one closed room
@@ -688,18 +892,32 @@ const menuSay = t => { $('#load').textContent = t; };
 // site's front page (the only address RemiliaNET sends a sign-in back to, and where the wallet connector lives): the
 // visitor is sent there with a note to come straight back (script.js: "maze-after"). A copy run on this machine
 // (the launcher, a test server) has no front page to go to, so there the doors stand open; ?gate=1 closes them to try.
-const gated = params.get('gate') === '1' || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-const doors = { rn: !gated, handle: '' };
+const doors = { rn: false, handle: '' };
 const toFrontPage = ask => { try { sessionStorage.setItem('maze-after', '1'); } catch { /* private mode */ } location.href = `/?${ask}`; };
 async function showDoors() {
   const token = await remiliaToken().catch(() => null);
-  doors.rn = !gated || !!token;
-  try { doors.handle = token ? (sessionStorage.getItem('remilia-handle') || (cloud.tokens.find(t => t.handle) || {}).handle || '') : ''; } catch { doors.handle = ''; }
-  $('#enter').textContent = doors.rn ? 'play' : 'play \u00b7 sign in with RemiliaNET';
-  const w = galleryWallets(params, !gated);
-  $('#gallery-open').textContent = w.length ? `gallery \u00b7 ${w.map(shortWallet).join(' \u00b7 ')}` : 'gallery \u00b7 connect a wallet';
-  showRecords();
+  const kept60 = rnSession();      // the site's save session for the account: it outlasts the tab's own sign-in
+  doors.rn = !!token || !!kept60;
+  try { doors.handle = (token && sessionStorage.getItem('remilia-handle')) || (kept60 && kept60.handle) || (cloud.tokens.find(t => t.handle) || {}).handle || ''; } catch { doors.handle = ''; }
+  showMenu();
+  if (Date.now() - perks.at > 60000 && cloud.status.kind !== 'off') checkPerks();      // back from the front page with a wallet, perhaps
 }
+// the start screen's rows, by what there is to offer: anyone may play; a walk left off can be gone on with; a maze
+// got out of can be walked again; signing in is offered to whoever has not (it is what keeps the walk and the name)
+function showMenu() {
+  const w = readWalk(), r = records.get(), cont = $('#continue');
+  const had = !cont.hidden;
+  cont.hidden = !(w && (w.level > 1 || (w.mazeTime || 0) > 20));
+  if (!cont.hidden) cont.textContent = `continue \u00b7 ${locationFor(w.level).name.toLowerCase()}`;
+  $('#enter').textContent = cont.hidden ? 'play' : 'start over';
+  $('#replay-open').hidden = !Object.keys(r.fastest || {}).length;
+  $('#signin').hidden = doors.rn || !gated;
+  const wl = galleryWallets(params, !gated);
+  $('#gallery-open').textContent = wl.length ? `gallery \u00b7 ${wl.map(shortWallet).join(' \u00b7 ')}` : 'gallery \u00b7 connect a wallet';
+  showRecords(); syncGloves();
+  if (menus.landing) { if (!had && !cont.hidden) menus.landing.reset(); else menus.landing.fix(); }      // a walk to go on with: the cursor starts on it
+}
+$('#signin').addEventListener('click', () => { menuSay('to RemiliaNET to sign in'); toFrontPage('signin=remilia'); });
 addEventListener('pageshow', showDoors); addEventListener('focus', showDoors);
 async function enterGallery() {
   if (state.busy) return;
@@ -724,7 +942,7 @@ async function enterGallery() {
 $('#gallery-open').addEventListener('click', enterGallery);
 function showMossSwitch() { $('#gallery-moss').textContent = `moss nfts in the gallery \u00b7 ${settings.galleryMoss ? 'on' : 'off'}`; }
 $('#gallery-moss').addEventListener('click', () => { settings.galleryMoss = !settings.galleryMoss; applySettings(); showMossSwitch(); });
-showMossSwitch(); showDoors();
+showMossSwitch(); showDoors(); hands.setGlove(settings.glove);
 // The three screens (start, pause, settings) are worked like the handheld's: up and down move the cursor, enter presses
 // the row; on a setting left and right change it. A mouse or a thumb can do all of it too.
 let menuAc = null;
@@ -738,14 +956,16 @@ function menuBlip(n) {
     o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.18);
   } catch { /* no sound here */ }
 }
-function lcdMenu(mode, root) {
-  const all = [...root.querySelectorAll('.menu .row')];
-  const rows = () => all.filter(r => r.getClientRects().length);      // (a phone-only row is not there on a desk)
+function lcdMenu(mode, root, back) {
+  const all = () => [...root.querySelectorAll('.menu .row')];      // (asked each time: a screen's rows may be made as it opens)
+  const rows = () => all().filter(r => r.getClientRects().length);      // (a phone-only row is not there on a desk, nor one with nothing to offer)
   let cur = null;
-  const put = (r, quiet) => { cur = r; all.forEach(x => x.classList.toggle('on', x === r)); if (!quiet) menuBlip(rows().indexOf(r)); };
+  const put = (r, quiet) => { cur = r; all().forEach(x => x.classList.toggle('on', x === r)); if (!quiet && r) menuBlip(rows().indexOf(r)); };
   const step = d => { const l = rows(); if (!l.length) return; put(l[(Math.max(0, l.indexOf(cur)) + d + l.length) % l.length]); };
-  all.forEach(r => { r.addEventListener('pointerenter', () => { if (r !== cur) put(r); }); r.addEventListener('click', () => menuBlip(5)); });
-  menus[mode] = { reset: () => put(rows()[0], true) };
+  root.addEventListener('pointerover', e => { const r = e.target.closest && e.target.closest('.menu .row'); if (r && r !== cur && root.contains(r)) put(r); });
+  root.addEventListener('click', e => { if (e.target.closest && e.target.closest('.menu .row')) menuBlip(5); });
+  // reset: the cursor to the first row. fix: only if the row it was on is no longer there
+  menus[mode] = { reset: () => put(rows()[0] || null, true), fix: () => { if (!cur || !rows().includes(cur)) put(rows()[0] || null, true); } };
   menus[mode].reset();
   addEventListener('keydown', e => {
     if (state.mode !== mode || document.body.classList.contains('notes') || (e.target && e.target.closest && e.target.closest('textarea, input[type=text]'))) return;
@@ -764,26 +984,28 @@ function lcdMenu(mode, root) {
       if (input && input.type === 'range') return;
       cur.click();      // (a row holding a checkbox is its label: the click ticks it)
     }
-    else if (e.code === 'Escape' && mode === 'settings') { e.preventDefault(); setMode('paused'); }
+    else if (e.code === 'Escape' && back) { e.preventDefault(); back(); }
   });
 }
 lcdMenu('landing', $('#landing'));
 lcdMenu('paused', $('#paused'));
-lcdMenu('settings', $('#settings'));
+lcdMenu('settings', $('#settings'), () => setMode('paused'));
+lcdMenu('replay', $('#replay'), () => setMode('landing'));
+lcdMenu('ask', $('#ask'), () => begin());
 $('#enter').addEventListener('click', () => {
   if (state.busy) return;
-  if (!doors.rn) { menuSay('to RemiliaNET to sign in'); toFrontPage('signin=remilia'); return; }
   ambience.start(); ambience.resume();
   records.runStarted();
-  state.runTime = 0;
-  const go = wakes ? wakeUp : begin;
+  state.runTime = 0; state.replay = null; state.walking = true;
+  const go = () => { saveWalk(true); (wakes ? wakeUp : begin)(); };
   if (state.mode !== 'landing') newLevel(1).then(go); else go();
 });
 $('#resume').addEventListener('click', begin);
 $('#quit').addEventListener('click', async () => {
   // out of the gallery: straight back to the start screen, with the first place behind it again
   if (state.gallery) { state.gallery = null; setMode('loading'); menuSay('leaving the gallery'); await newLevel(1); menuSay(''); showRecords(); setMode('landing'); return; }
-  records.runEnded(state.runTime); showRecords();
+  if (state.replay) state.replay = null; else { saveWalk(true); records.runEnded(state.runTime); }
+  state.walking = false; showRecords();
   // leaving: lie down in the moss and look up through the canopy for a few seconds, then the first place again
   setMode('leaving'); state.lieT = 0;
   await new Promise(r => setTimeout(r, 5600));
@@ -850,14 +1072,17 @@ window.addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && !['checkbox', 'range', 'button'].includes(e.target.type)))) return;   // (a settings box or slider left in focus must not swallow the keys)
   // nor while the dev notes are up: escape puts them away
   if (document.body.classList.contains('notes')) { if (e.code === 'Escape') showNotes(false); return; }
-  if (e.code === 'KeyJ') { if (state.mode === 'book') book.close(); else openBook(); }
-  if (e.code === 'KeyI') { if (state.mode === 'satchel') satchel.close(); else openSatchel(); }
+  const panels = ['playing', 'paused', 'landing', 'book', 'satchel'].includes(state.mode);      // (not from the settings or any other screen: closing would drop him into the maze)
+  if (e.code === 'KeyJ' && panels) { if (state.mode === 'book') book.close(); else openBook(); }
+  if (e.code === 'KeyI' && panels) { if (state.mode === 'satchel') satchel.close(); else openSatchel(); }
   if (e.code === 'KeyP' && !e.repeat && (state.mode === 'playing' || state.mode === 'paused' || state.mode === 'found')) { e.preventDefault(); snap(); }
   if (e.code === 'KeyF' && state.mode === 'playing' && torch.owned) toggleTorch();
   if (e.code === 'KeyT' && state.mode === 'playing') toggleDevice();
   if (e.code === 'KeyC' && state.mode === 'playing') toggleSmoke();
+  if (e.code === 'KeyZ' && !e.repeat && state.mode === 'playing') flickLighter();
+  if (e.code === 'KeyV' && !e.repeat && state.mode === 'playing') toggleSpecs();
   if (e.code === 'KeyR' && !e.repeat && state.mode === 'playing') toggleRazor();
-  if (e.code === 'KeyG' && !e.repeat && state.mode === 'playing') hands.knife.ask('inspect');
+  if (e.code === 'KeyG' && !e.repeat && state.mode === 'playing') { if (hands.knife.out) hands.knife.ask('inspect'); else if (!hands.inspect() && !hands.look) toast('hands full'); }   // G: look at the razor, or with empty hands at his gloves
   if (e.code === 'Enter' && state.mode === 'playing' && hands.holding('device')) { e.preventDefault(); handheld.type(true); }
   if (state.mode === 'playing' && hands.holding('device')) {
     // with the handheld out the arrows are its own: left and right turn the page (tab too), up and down scroll. W A S D still walk
@@ -885,7 +1110,7 @@ player.stepTrigger = brisk => {
   const green = state.loc.props ? Math.min(1, (state.loc.props.ferns || 0) + (state.loc.props.plants || 0)) : 0;
   if (depth <= 0 && Math.random() < 0.09 * green) ambience.brushPast();
 };
-addEventListener('pagehide', () => { if (state.runTime > 5 && !state.gallery) records.runEnded(state.runTime); });
+addEventListener('pagehide', () => { if (state.runTime > 5 && !state.gallery && !state.replay) records.runEnded(state.runTime); });
 
 // --- resize
 function resize() {
@@ -901,12 +1126,25 @@ addEventListener('resize', resize);
 // --- the exit found
 function foundExit() {
   setMode('found');
-  records.mazeFound(state.level, state.mazeTime); cloud.touch();
+  const first = !records.get().fastest[state.level], pair = first && GLOVES.find(g => g.need === state.level);
+  records.mazeFound(state.level, state.mazeTime); cloud.touch(true);
   ambience.exitChime();
-  $('#found-text').textContent = `${state.loc.name.toLowerCase()} · maze ${state.level} · ${fmtTime(state.mazeTime)}`;
+  $('#found-text').textContent = `${state.loc.name.toLowerCase()} · maze ${state.level} · ${fmtTime(state.mazeTime)}` + (state.replay ? ` · best ${fmtTime(records.get().fastest[state.level])}` : '');
+  if (pair) setTimeout(() => toast(`new gloves \u00b7 ${pair.name.toLowerCase()} \u00b7 wear them from the pause screen`), 2600);
   state.flashTarget = 1;
+  // a replay was that one maze: from its way out, back to the start screen
+  if (state.replay) {
+    setTimeout(async () => {
+      state.replay = null;
+      await newLevel(1);
+      state.flashTarget = 0;
+      setTimeout(() => { if (state.mode === 'found') { if (player.locked) document.exitPointerLock(); player.lie = 0; setMode('landing'); } }, 900);
+    }, 2200);
+    return;
+  }
   setTimeout(async () => {
     await newLevel(state.level + 1);
+    saveWalk(true);
     state.flashTarget = 0;
     setTimeout(() => { if (state.mode === 'found') { setMode('playing'); if (!coarse && !player.locked) player.requestLock(); } }, 900);
   }, 1500);
@@ -926,7 +1164,7 @@ function frame() {
   if (state.mode === 'playing') governor.tick(rawDt * 1000);
   const playing = state.mode === 'playing';
   if (playing) { state.mazeTime += dt; state.runTime += dt; }
-  if (state.mode === 'paused' || state.mode === 'settings' || state.mode === 'book' || state.mode === 'satchel') dt = 0;
+  if (state.mode === 'paused' || state.mode === 'settings' || state.mode === 'book' || state.mode === 'satchel' || state.mode === 'ask') dt = 0;
 
   // difficulty creep while the player lingers
   if (state.diff) {
@@ -970,7 +1208,8 @@ function frame() {
   updateWhimsy(world.whimsy, dt, player, now, whimsyHooks);
   beetles.update(dt, now, player, playing && player.lie < 0.02);
   if (playing && (shadowFrame & 7) === 0) checkFind();
-  if (playing) { checkBook(); checkTorch(); checkCigs(); }
+  if (playing) { checkBook(); checkTorch(); checkCigs(); checkSpecs(); checkShroom(); }
+  if (playing && (state.walkT = (state.walkT || 0) + dt) > 5) { state.walkT = 0; saveWalk(); }      // where he is, every few seconds (to this browser only)
   if (coarse && (shadowFrame & 15) === 0) showActs();
   if (state.mode === 'leaving') { state.lieT = Math.min(1, (state.lieT || 0) + dt / 2.6); player.lie = state.lieT; }
   // the mosses of this place, one at a time, like a caption in the footage
@@ -986,8 +1225,8 @@ function frame() {
   if (hands.right !== 'razor' && torch.lit !== hands.holding('torch')) hands.set('torch', torch.lit);
   camera.updateMatrixWorld();
   hands.light(hemi, sun, state.night || 0, torch.level);
-  hands.update(dt, player, (playing || state.mode === 'found' || state.mode === 'paused' || state.mode === 'settings') && player.lie < 0.02, scene.fog.color, Math.min(1, 0.25 + hemi.intensity * 0.6));
-  handheld.tick(dt);
+  hands.update(dt, player, (playing || state.mode === 'found' || state.mode === 'paused' || state.mode === 'settings' || state.mode === 'ask') && player.lie < 0.02, scene.fog.color, Math.min(1, 0.25 + hemi.intensity * 0.6));
+  handheld.tick(dt); specs.tick(playing ? dt : 0);
   // the light is the torch's own: out of its lens, the way it points (the eye's own way while the hand is coming up)
   torchSrc.w = hands.torchRay(torchSrc.pos, torchSrc.dir);
   torch.update(dt, player, player.stepPhase, player.stride, torchSrc);
@@ -1001,9 +1240,14 @@ function frame() {
   // autofocus on what is ahead; on the landing page keep it close and dreamy
   post.autofocus(state.mode === 'landing' ? 1.4 : state.mode === 'leaving' ? 0.6 + 6 * (state.lieT || 0) : focusTarget(now), dt || 0.016);
   const racking = post.focusPull(state.mode === 'playing' && focusLock.until > now, dt || 0.016);
-  post.mat.uniforms.uBlur.value = racking + (state.mode === 'waking' ? (state.wakeBlur || 0) : state.mode === 'landing' ? 0.004 : state.mode === 'paused' || state.mode === 'book' || state.mode === 'satchel' ? 0.006 : 0);
+  post.mat.uniforms.uBlur.value = racking + (state.mode === 'waking' ? (state.wakeBlur || 0) : state.mode === 'landing' ? 0.004 : state.mode === 'paused' || state.mode === 'book' || state.mode === 'satchel' || state.mode === 'ask' ? 0.006 : 0);
   state.flash += ((state.flashTarget || 0) - state.flash) * (1 - Math.exp(-dt * 3));
   post.mat.uniforms.uFlash.value = state.flash;
+  // the mushroom: its strength to the picture and the sound; the lens opens and closes and the head sways a little
+  if (trip.on && state.mode === 'landing') trip.stop();
+  { const tk = trip.update(playing || state.mode === 'found' ? dt : 0); post.trip = tk; post.tripT = trip.clock; ambience.setTrip(tk);
+    const fov = FOV0 + tk * 5 * Math.sin(trip.clock * 0.47); if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    if (tk > 0 || camera.rotation.z) camera.rotation.z = tk > 0 && playing ? tk * 0.04 * Math.sin(trip.clock * 0.37) : 0; }
 
   // the on-screen stick follows the thumb
   if (playing && settings.controls && coarse) {
@@ -1026,7 +1270,9 @@ function frame() {
   if (state.mode === 'waking' && state.wakeT > 4.6) { renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, probePixel); governor.calibrate(performance.now() - now * 1000); }
   if (governor.probe) { governor.probe = false; renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, probePixel); governor.work = performance.now() - now * 1000; }
 }
+// the account is read last, when everything it may change is standing (a guest's walk is folded in at once)
+cloud.start().finally(() => checkPerks());
 frame();
 
 // debug handle
-window.MM = { frame, state, player, world, scene, renderer, newLevel, setMode, post, quality, particles, sun, hemi, shoots, governor, textures, models, book, finds, ambience, tapped, foundFind, openBook, satchel, openSatchel, torch, toggleTorch, canopy, body, hands, handheld, toggleSmoke, toggleDevice, toggleRazor, POSES, HOLD, LIGHT, MOTION, snap, cameraShot, cloud, gallery, enterGallery, beetles, showBug, caughtBug };
+window.MM = { trip, eatShroom, flickLighter, checkShroom, frame, state, player, world, scene, renderer, newLevel, setMode, post, quality, particles, sun, hemi, shoots, governor, textures, models, book, finds, ambience, tapped, foundFind, openBook, satchel, openSatchel, torch, toggleTorch, canopy, body, hands, handheld, toggleSmoke, toggleDevice, toggleRazor, POSES, HOLD, LIGHT, MOTION, snap, cameraShot, cloud, gallery, enterGallery, beetles, showBug, caughtBug, specs, toggleSpecs, perks, checkPerks, continueWalk, replay, saveWalk, readWalk, nextGloves, GLOVES, settings, doors, guest };

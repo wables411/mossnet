@@ -9,7 +9,11 @@
 //   f   which way the knuckles point from the wrist          n   which way the palm faces
 //   c   curls: thumb across, thumb bend, index, middle, ring, little finger (0 open .. 1.2 shut)
 //   th  the blade's angle from shut, degrees: 0 folded into the handle, 180 open straight, 270 the barber's hold
-//   sp  the whole razor turned in the fingers about its pin, degrees (the flips)
+//   sp  the whole razor turned in the fingers, degrees (the flips)
+//   pv  where along the handle it turns about, metres from the handle's middle
+//   ro  0 in the fist .. 1 out on the forefinger: the forefinger put out straight, the other three shut into the
+//       palm, and the razor lying across the forefinger and rolling round it as round an axle (sp then turns it
+//       about the finger, not about its pin)
 //   e   how this key is arrived at: 'io' eased both ends (default), 'in' accelerating, 'out' decelerating,
 //       'snap' fast then settling past and back (a flick), 'lin'
 // A move can also name things that happen at a time (ev): the sounds and the moment a swing lands.
@@ -19,22 +23,67 @@ const LOOSE = [0.8, 0.6, 1.15, 1.2, 1.25, 1.3];          // fingers eased for a 
 const PINCH = [1.1, 1.0, 1.35, 0.8, 0.55, 0.45];         // thumb and forefinger holding, the rest lifted
 
 // held ready: low on the right, the fist thumb-side up, the blade standing up and a little forward
-const READY = { p: [0.15, -0.155, -0.37], f: [-0.4, 0.28, -0.87], n: [-0.7, 0.12, 0.7], c: G, th: 180, sp: 0 };
-const AWAY = { p: [0.34, -0.62, -0.2], f: [-0.1, 0.5, -0.85], n: [-1, 0, 0.1], c: G, th: 0, sp: 0 };
+const PV = -0.02;
+const READY = { p: [0.15, -0.155, -0.37], f: [-0.4, 0.28, -0.87], n: [-0.7, 0.12, 0.7], c: G, th: 180, sp: 0, pv: 0, ro: 0 };
+const AWAY = { p: [0.34, -0.62, -0.2], f: [-0.1, 0.5, -0.85], n: [-1, 0, 0.1], c: G, th: 0, sp: 0, pv: 0, ro: 0 };
+// pieces the moves share: the razor shut and rolled round the forefinger (UP: where that is done), the wrist
+// cocked back (COCK), and thrown forward so the blade flies open past straight and rocks back (SNAP)
+const UP0 = { p: [0.13, -0.17, -0.42], f: [-0.3, 0.72, -0.62], n: [-0.9, -0.12, 0.3], th: 0, c: G, pv: PV, ro: 1 };
+const UP1 = { p: [0.12, -0.15, -0.43], f: [-0.22, 0.8, -0.56], n: [-0.92, -0.1, 0.25], th: 0, c: G, pv: PV, ro: 1 };
+const UPM = { p: [0.125, -0.165, -0.425], f: [-0.34, 0.7, -0.63], n: [-0.88, -0.15, 0.33], th: 0, c: G, pv: PV, ro: 1 };
+const COCK = { p: [0.17, -0.14, -0.42], f: [-0.5, 0.4, -0.77], n: [-0.7, -0.3, 0.65], th: 8, c: G };
+const SNAP = { p: [0.16, -0.16, -0.45], f: [-0.1, 0.1, -1], n: [-0.99, 0.1, 0.1], th: 205, c: LOOSE, e: 'in' };
+const SHUT = { p: [0.16, -0.17, -0.4], f: [-0.25, 0.4, -0.88], n: [-0.9, 0.1, 0.42], th: 0, c: LOOSE, e: 'out' };
 const K = (t, o = {}, from = READY) => ({ ...from, ...o, t });
 
 export const MOVES = {
-  // out of the pocket shut, up into view, and the blade thrown open with a turn of the wrist; it rocks once on its pin
+  // out of the pocket shut and up into view; rolled once round the forefinger, still shut; caught, the wrist cocked,
+  // and the blade thrown open with a turn of it; it rocks once on its pin
   draw: {
     keys: [
       K(0, {}, AWAY),
-      K(0.22, { p: [0.2, -0.24, -0.4], f: [-0.25, 0.55, -0.8], n: [-0.8, 0.2, 0.55], th: 0, c: G }, READY),
-      K(0.34, { p: [0.18, -0.15, -0.43], f: [-0.5, 0.35, -0.8], n: [-0.7, -0.35, 0.62], th: 8, c: LOOSE, e: 'in' }),
-      K(0.47, { p: [0.16, -0.16, -0.45], f: [-0.1, 0.1, -1], n: [-0.99, 0.1, 0.1], th: 205, c: LOOSE, e: 'out' }),
-      K(0.58, { th: 172, e: 'io' }),
-      K(0.7, { th: 180 }),
+      K(0.2, { ...UP0, ro: 0 }),
+      K(0.3, UP0),
+      K(0.44, { ...UPM, sp: 130, e: 'in' }),
+      K(0.62, { ...UP1, sp: 360, e: 'out' }),
+      K(0.74, { ...COCK, sp: 360 }),
+      K(0.84, { ...SNAP, sp: 360 }),
+      K(0.94, { th: 172, sp: 360 }),
+      K(1.06, { sp: 360 }),
     ],
-    ev: [[0.05, 'cloth'], [0.36, 'flick'], [0.49, 'lock']],
+    ev: [[0.05, 'cloth'], [0.3, 'roll'], [0.76, 'flick'], [0.86, 'lock']],
+  },
+  // what the hand does with it when nothing is asked of it. The one: flicked shut, weighed a moment, thrown open again
+  fidget1: {
+    keys: [
+      K(0),
+      K(0.12, { f: [-0.4, 0.3, -0.85], n: [-0.8, -0.2, 0.55], c: LOOSE, th: 150, e: 'in' }),
+      K(0.24, SHUT),
+      K(0.32, { ...SHUT, th: 26, e: 'io' }),
+      K(0.42, { ...SHUT, th: 0, e: 'in' }),
+      K(0.62, { ...COCK, c: LOOSE }),
+      K(0.72, SNAP),
+      K(0.82, { th: 172 }),
+      K(0.95),
+    ],
+    ev: [[0.1, 'flick'], [0.24, 'shut'], [0.42, 'shut'], [0.64, 'flick'], [0.74, 'lock']],
+  },
+  // the other: flicked shut, rolled twice round the forefinger, thrown open
+  fidget2: {
+    keys: [
+      K(0),
+      K(0.12, { f: [-0.4, 0.3, -0.85], n: [-0.8, -0.2, 0.55], c: LOOSE, th: 150, e: 'in' }),
+      K(0.24, SHUT),
+      K(0.36, UP0),
+      K(0.5, { ...UP1, sp: 140, e: 'in' }),
+      K(0.78, { ...UPM, sp: 630, e: 'lin' }),
+      K(0.88, { ...UP1, sp: 720, e: 'out' }),
+      K(1.0, { ...COCK, sp: 720 }),
+      K(1.1, { ...SNAP, sp: 720 }),
+      K(1.2, { th: 172, sp: 720 }),
+      K(1.34, { sp: 720 }),
+    ],
+    ev: [[0.1, 'flick'], [0.24, 'shut'], [0.36, 'roll'], [0.62, 'roll'], [1.02, 'flick'], [1.12, 'lock']],
   },
   // shut with a flick and dropped away
   holster: {
@@ -92,9 +141,10 @@ export const MOVES = {
       K(0.35, { p: [0.09, -0.11, -0.4], f: [-0.3, 0.75, -0.6], n: [-0.3, 0.3, 0.9], th: 180 }),
       K(0.7, { p: [0.08, -0.1, -0.39], f: [-0.32, 0.78, -0.55], n: [-0.25, 0.3, 0.92], th: 180 }),
       K(0.84, { p: [0.09, -0.12, -0.4], f: [-0.2, 0.7, -0.68], n: [-0.5, 0.2, 0.84], th: 40, c: LOOSE, e: 'in' }),
-      K(0.94, { th: 0, c: PINCH, e: 'out', p: [0.09, -0.12, -0.4], f: [-0.2, 0.7, -0.68], n: [-0.5, 0.2, 0.84] }),
-      K(1.32, { th: 0, sp: 360, c: PINCH, e: 'io', p: [0.1, -0.1, -0.41], f: [-0.1, 0.72, -0.68], n: [-0.6, 0.25, 0.76] }),
-      K(1.45, { th: 0, sp: 360, c: G, p: [0.1, -0.11, -0.41], f: [-0.1, 0.72, -0.68], n: [-0.6, 0.25, 0.76] }),
+      K(0.94, { th: 0, c: G, pv: PV, e: 'out', p: [0.09, -0.12, -0.4], f: [-0.2, 0.7, -0.68], n: [-0.5, 0.2, 0.84] }),
+      K(1.04, { ...UP0, p: [0.09, -0.13, -0.41] }),
+      K(1.4, { ...UP1, p: [0.09, -0.12, -0.42], sp: 360 }),
+      K(1.5, { th: 0, sp: 360, c: G, p: [0.1, -0.11, -0.41], f: [-0.1, 0.72, -0.68], n: [-0.6, 0.25, 0.76] }),
       K(1.56, { th: 30, sp: 360, c: LOOSE, e: 'in', p: [0.11, -0.13, -0.42], f: [-0.35, 0.5, -0.8], n: [-0.6, -0.1, 0.8] }),
       K(1.7, { th: 285, sp: 360, c: LOOSE, e: 'out', p: [0.1, -0.1, -0.42], f: [0, 0.6, -0.8], n: [-0.8, 0.2, 0.56] }),
       K(1.82, { th: 262, sp: 360, c: G, p: [0.1, -0.1, -0.42], f: [0, 0.6, -0.8], n: [-0.8, 0.2, 0.56] }),
@@ -118,12 +168,13 @@ export class Razor {
     this.state = 'away';          // away | draw | ready | holster | slash | backslash | heavy | inspect
     this.t = 0; this.out = false;
     this.pose = { pos: AWAY.p.slice(), fwd: AWAY.f.slice(), palm: AWAY.n.slice(), curl: AWAY.c.slice(), k: [1.0, 1.15, 0.6] };
-    this.blade = 0; this.spin = 0;
+    this.blade = 0; this.spin = 0; this.pivot = 0; this.roll = 0;
+    this.idle = 0; this.due = 7; this.fidgets = true;          // left alone in the hand it is played with now and then
     this.onEvent = null;          // (name) => a sound, or 'hit' when a swing lands
     this.next = null; this.fired = 0; this.lastSlash = 0;
   }
   get busy() { return this.state !== 'ready' && this.state !== 'away'; }
-  play(name) { this.state = name; this.t = 0; this.fired = 0; }
+  play(name) { this.state = name; this.t = 0; this.fired = 0; this.idle = 0; }
   // out or away
   set(on) {
     if (on === this.out) return;
@@ -141,7 +192,8 @@ export class Razor {
       return true;
     }
     if (what === 'heavy') { if (this.state === 'heavy' || ((this.state === 'slash' || this.state === 'backslash') && this.t < 0.22)) return false; this.play('heavy'); return true; }
-    if (what === 'inspect') { if (this.state !== 'ready') return false; this.play('inspect'); return true; }
+    if (what === 'inspect') { if (this.state !== 'ready' && this.state !== 'fidget1' && this.state !== 'fidget2') return false; this.play('inspect'); return true; }
+    if (what === 'fidget') { if (this.state !== 'ready') return false; this.play(this.lastFidget === 'fidget1' ? 'fidget2' : 'fidget1'); this.lastFidget = this.state; return true; }
     return false;
   }
   sample(move, t) {
@@ -150,7 +202,7 @@ export class Razor {
     const a = ks[i], b = ks[Math.min(ks.length - 1, i + 1)];
     const x = b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 1;
     const k = (ease[b.e] || ease.io)(x);
-    return { p: mixv(a.p, b.p, k), f: mixv(a.f, b.f, k), n: mixv(a.n, b.n, k), c: mixv(a.c, b.c, k), th: mix(a.th, b.th, k), sp: mix(a.sp, b.sp, k) };
+    return { p: mixv(a.p, b.p, k), f: mixv(a.f, b.f, k), n: mixv(a.n, b.n, k), c: mixv(a.c, b.c, k), th: mix(a.th, b.th, k), sp: mix(a.sp, b.sp, k), ro: mix(a.ro, b.ro, k), pv: a.sp === b.sp ? mix(a.pv, b.pv, k) : b.pv };
   }
   update(dt) {
     let s;
@@ -158,6 +210,7 @@ export class Razor {
     else if (this.state === 'ready') {
       s = { ...READY };
       if (this.next) { this.play(this.next); this.next = null; }
+      else if (this.fidgets && (this.idle += dt) > this.due) { this.due = 7 + Math.random() * 9; this.ask('fidget'); }
     } else {
       const m = MOVES[this.state];
       this.t += dt;
@@ -167,7 +220,7 @@ export class Razor {
     }
     const P = this.pose;
     P.pos = s.p; P.fwd = s.f; P.palm = s.n; P.curl = s.c;
-    this.blade = s.th; this.spin = s.sp % 360;
+    this.blade = s.th; this.spin = s.sp % 360; this.pivot = s.pv || 0; this.roll = s.ro || 0;
     return P;
   }
 }

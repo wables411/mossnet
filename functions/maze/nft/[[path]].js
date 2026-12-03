@@ -2,6 +2,7 @@
 //
 //   GET /maze/nft/list?owner=0x..[,0x..][&moss=1]  -> { items: [{ c, set, id, img }], pending: [set keys], owners }
 //   GET /maze/nft/img?c=<set>&id=<token id>        -> the token's picture (raster only), cached hard
+//   GET /maze/nft/perks?owner=0x..[,0x..]          -> { owners, held: { set: how many }, unread: [sets] }: the moss collections only
 //
 // Ownership is read from the chains themselves, with no indexer and no key: balanceOf says which sets a wallet
 // holds anything in; Milady Maker lists a wallet's tokens itself; the others do not, so each of those sets has its
@@ -177,6 +178,30 @@ async function list(env, url) {
   return json(body);
 }
 
+// Perks: how many of each of the site's own moss collections these wallets hold. A balance for each, nothing more:
+// one request to each chain. A collection whose chain did not answer is named in `unread` (the game then leaves
+// that collection's gift as it is, rather than taking it away on a bad day). Kept two minutes at the edge.
+async function perks(url, ctx) {
+  const owners = [...new Set((url.searchParams.get('owner') || '').split(',').map(s => s.trim().toLowerCase()).filter(s => ADDRESS.test(s)))].slice(0, 4).sort();
+  if (!owners.length) return json({ error: 'an address, please' }, 400);
+  const cache = caches.default, ckey = new Request(new URL(`/maze/nft/perks?owner=${owners.join(',')}`, url).toString());
+  const hit = await cache.match(ckey);
+  if (hit) return hit;
+  const keys = Object.keys(SETS).filter(k => SETS[k].moss), held = {}, unread = [];
+  for (const chain of ['eth', 'rh']) {
+    const ks = keys.filter(k => SETS[k].chain === chain); if (!ks.length) continue;
+    const res = await batch(chain, owners.flatMap(o => ks.map(k => call(SETS[k].addr, SEL.balanceOf + pad(o))))).catch(() => null);
+    ks.forEach((k, ki) => {
+      const got = owners.map((_, oi) => (res ? res[oi * ks.length + ki] : null));
+      if (got.some(r => !r)) { unread.push(k); return; }
+      held[k] = got.reduce((n, r) => n + asNumber(r), 0);
+    });
+  }
+  const out = json({ owners, held, unread }, 200, unread.length ? 'no-store' : 'public, max-age=120');
+  if (!unread.length) ctx.waitUntil(cache.put(ckey, out.clone()));
+  return out;
+}
+
 // the web addresses a metadata address may be fetched from: itself if it is https, each gateway in turn if it is ipfs
 const web = u => { u = String(u || ''); if (u.startsWith('ipfs://')) return IPFS.map(g => g + u.slice(7).replace(/^ipfs\//, '')); return /^https:\/\//.test(u) ? [u] : []; };
 async function get(u, accept, ms) {
@@ -260,6 +285,7 @@ export async function onRequestGet(ctx) {
   try {
     if (route === 'health') return await health(url);
     if (route === 'list') return await list(env, url);
+    if (route === 'perks') return await perks(url, ctx);
     if (route === 'img') return await picture(env, url, request, ctx);
     return json({ error: 'no such route' }, 404);
   } catch (e) { return json({ error: String(e && e.message || e) }, 502); }

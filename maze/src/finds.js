@@ -3,6 +3,7 @@
 // a few seconds. The drawings are a child's, in wax crayon (owner, 2026-11-18:
 // "as if drawn by child"). A hidden Radbro head, once found and tapped, is kept
 // the same way. (The journal the player writes in is src/book.js.)
+import { kept } from './store.js?v=08d9c406';
 
 export const FINDS = {
   yakushima: { kind: 'seedling', title: 'a cedar seedling on a boulder', note: 'rooted in the moss on top of a granite boulder, two hands high, with nothing under it but rock. the thousand-year cedars all began like this; their roots went down over the stone to find the ground.' },
@@ -209,7 +210,7 @@ export class Finds {
   // seen: this walk through this place (the card is held up once a visit). ever: everything found on any walk, kept on
   // the device and with the account (cloud.js), which is what the satchel lists.
   constructor($) { this.$ = $; this.seen = new Set(); this.reload(); }
-  reload() { try { this.ever = JSON.parse(localStorage.getItem('moss-maze-finds-v1') || '{}') || {}; } catch { this.ever = {}; } }
+  reload() { try { this.ever = JSON.parse(kept.getItem('moss-maze-finds-v1') || '{}') || {}; } catch { this.ever = {}; } }
   reset() { this.seen.clear(); }
   isFound(id) { return this.seen.has(id); }
   wasFound(id) { return !!this.ever[id] || this.seen.has(id); }
@@ -217,7 +218,7 @@ export class Finds {
     const F = findOf(id);
     if (this.seen.has(id) || !F) return false;
     this.seen.add(id);
-    if (!this.ever[id]) { this.ever[id] = level || 1; try { localStorage.setItem('moss-maze-finds-v1', JSON.stringify(this.ever)); } catch { /* storage blocked */ } }
+    if (!this.ever[id]) { this.ever[id] = level || 1; try { kept.setItem('moss-maze-finds-v1', JSON.stringify(this.ever)); } catch { /* storage blocked */ } }
     const toast = this.$('#find');
     this.head(toast, 'found', '', false);
     toast.querySelector('.find-title').textContent = F.title;

@@ -6,6 +6,7 @@
 // the same slot) uses it: the Book and Quill and the signed books open the
 // journal, the hand torch is switched. Everything here is drawn in code; the
 // contents are kept in localStorage. The satchel starts empty.
+import { kept } from './store.js?v=08d9c406';
 const KEY = 'moss-maze-satchel-v1';
 export const COLS = 4, ROWS = 7, SLOTS = COLS * ROWS;
 
@@ -160,7 +161,32 @@ function razorIcon(g) {
   lineOn(g, 17, 15, 20, 12, '#3b4046', 3);
   lineOn(g, 20, 12, 27, 5, '#22262b', 8); lineOn(g, 20, 12, 27, 5, '#aab2ba', 6); lineOn(g, 21, 9, 26, 4, '#e6ecf1', 2); lineOn(g, 23, 14, 28, 9, '#7f8891', 1);
 }
+// the SmertGlasses, seen from the front: clout goggles, thick oval frames in frosted lime, smoke lenses
+function glassesIcon(g) {
+  const r = rectOn(g);
+  const oval = (x, y, col, edge) => {          // one 13 by 12 oval rim with its lens
+    r(x + 3, y, 7, 1, edge); r(x + 1, y + 1, 11, 1, col); r(x, y + 2, 13, 8, col); r(x + 1, y + 10, 11, 1, col); r(x + 3, y + 11, 7, 1, edge);
+    r(x, y + 3, 1, 6, edge); r(x + 12, y + 3, 1, 6, edge);
+    r(x + 4, y + 3, 5, 1, '#2a2d31'); r(x + 3, y + 4, 7, 4, '#1b1d20'); r(x + 4, y + 8, 5, 1, '#1b1d20');
+    r(x + 4, y + 4, 2, 1, '#6f777d');
+  };
+  oval(2, 10, '#d8e84a', '#eef59a'); oval(17, 10, '#d8e84a', '#eef59a');
+  r(14, 12, 4, 3, '#d8e84a'); r(14, 12, 4, 1, '#eef59a');                                       // the bridge
+  r(0, 12, 2, 3, '#f4f7e6'); r(30, 12, 2, 3, '#f4f7e6');                                        // the clear hinge blocks
+  r(21, 15, 4, 1, '#7dffa0'); r(21, 17, 3, 1, '#7dffa0');                                       // the feed, lit
+}
+// a liberty cap: a pointed caramel cap on a thin pale stem, a second smaller one beside it
+function shroomIcon(g) {
+  const r = rectOn(g);
+  lineOn(g, 14, 28, 17, 13, '#2a2118', 3); lineOn(g, 14, 28, 17, 13, '#e6dfcc', 1); lineOn(g, 14, 28, 15, 23, '#6d8ea3', 1);
+  r(16, 4, 2, 2, '#5a3d1c'); r(14, 6, 6, 2, '#5a3d1c'); r(12, 8, 10, 2, '#5a3d1c'); r(10, 10, 14, 3, '#5a3d1c'); r(9, 13, 16, 1, '#3b2a2c');
+  r(16, 5, 2, 2, '#d9aa62'); r(14, 7, 6, 2, '#c4924f'); r(12, 9, 10, 2, '#b8894a'); r(11, 11, 12, 1, '#a57a40'); r(15, 7, 2, 1, '#f0cf8e');
+  lineOn(g, 23, 28, 24, 20, '#2a2118', 3); lineOn(g, 23, 28, 24, 20, '#e6dfcc', 1);
+  r(23, 15, 3, 2, '#5a3d1c'); r(21, 17, 7, 3, '#5a3d1c'); r(23, 16, 3, 1, '#c4924f'); r(22, 18, 5, 1, '#b8894a');
+}
 const ICONS = {
+  shroom: () => iconCanvas(shroomIcon),
+  glasses: () => iconCanvas(glassesIcon),
   razor: () => iconCanvas(razorIcon),
   lighter: () => iconCanvas(lighterIcon),
   cigs: () => iconCanvas(cigsIcon),
@@ -185,15 +211,21 @@ export const ITEMS = {
   book: { name: 'Book and Quill', examine: 'A journal with blank pages, and a quill to write in it.' },
   written: { name: (it, book) => { const b = book.state.signed[it.book]; return b ? b.title : 'Written Book'; }, examine: 'A book you wrote and signed. It can be read but not changed.' },
   torch: { name: 'Hand torch', examine: 'An army torch with its head set at an angle. It only helps after dark.' },
-  cigs: { name: 'Cigarettes', examine: it => `A soft pack, pale green. ${it.n ?? 20} left.` },
+  shroom: { name: 'Magic mushroom', examine: it => `A small pointed cap on a thin stem, gone blue where it was picked. ${(it.n ?? 1) > 1 ? `${it.n} of them. ` : ''}Eaten, it changes how the maze looks for a few minutes.` },
+  cigs: { name: 'Cigawrettes', examine: it => `A soft pack, pale green. ${it.n ?? 20} left.` },
   device: { name: 'Handheld', examine: 'An MQ-01. It reaches RemiliaNET from in here, somehow.' },
   lighter: { name: 'Lighter', examine: 'A flip-top lighter. It came with the pack.' },
+  glasses: { name: 'SmertGlasses', examine: 'Clout goggles: thick oval frames in frosted lime, smoke lenses, a small green light in one. Worn, they show RemiliaNET\'s chat while you walk.' },
   razor: { name: 'Barber\'s razor', examine: 'An old Chinese barber\'s razor. Rosewood, brass pins, a maker\'s stamp worn nearly flat.' },
 };
 
+// everything there is to carry (the handheld is his from the start; a written book is of his own making). One he
+// does not have yet shows in a free slot as its own shape in solid black, and says how it is come by.
+export const CATALOGUE = ['torch', 'book', 'cigs', 'lighter', 'razor', 'glasses', 'shroom'];
+function shadeIcon(cv) { const g = cv.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#0b0907'; g.fillRect(0, 0, ICON, ICON); return cv; }
 function fresh() { return { slots: new Array(SLOTS).fill(null) }; }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); const out = Object.assign(fresh(), s); out.slots = (out.slots || []).slice(0, SLOTS); while (out.slots.length < SLOTS) out.slots.push(null); return out; }
+  try { const s = JSON.parse(kept.getItem(KEY) || '{}'); const out = Object.assign(fresh(), s); out.slots = (out.slots || []).slice(0, SLOTS); while (out.slots.length < SLOTS) out.slots.push(null); return out; }
   catch { return fresh(); }
 }
 
@@ -208,7 +240,7 @@ export class Satchel {
   constructor($, opts = {}) {
     this.$ = $; this.opts = opts;
     this.state = load();
-    this.from = null; this.isOpen = false; this.selected = -1; this.named = -1; this.tab = 'bag';
+    this.from = null; this.isOpen = false; this.selected = -1; this.named = -1; this.tab = 'bag'; this.locked = new Array(SLOTS).fill(null);
     this.coarse = matchMedia('(pointer: coarse)').matches;
     this.bg = $('#sat-bg');
     drawPanel(this.bg, this.tab);
@@ -230,7 +262,7 @@ export class Satchel {
       const b = make('button', 'slot'); b.dataset.i = i;
       b.style.left = slotX(i) + 'px'; b.style.top = slotY(i) + 'px';
       b.addEventListener('pointerenter', () => { if (!this.coarse && !this.drag) this.name(i); });
-      b.addEventListener('pointerleave', () => { if (!this.coarse && this.named === i && !this.menuOpen) this.name(-1); });
+      b.addEventListener('pointerleave', () => { if (!this.coarse && this.named === i && !this.menuOpen) { if (this.locked[i]) this.say(''); this.name(-1); } });
       b.addEventListener('click', e => { e.preventDefault(); if (this.swallow) { this.swallow = false; return; } this.tap(i); });
       b.addEventListener('contextmenu', e => { e.preventDefault(); this.openMenu(i, e.clientX, e.clientY); });
       b.addEventListener('pointerdown', e => this.press(i, e));
@@ -258,7 +290,7 @@ export class Satchel {
     this.render();
   }
 
-  save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch { /* storage blocked */ } dispatchEvent(new Event('moss-maze-kept')); }
+  save() { try { kept.setItem(KEY, JSON.stringify(this.state)); } catch { /* storage blocked */ } dispatchEvent(new Event('moss-maze-kept')); }
   reload() { this.state = load(); this.render(); }      // the account's copy was just put on this device (cloud.js)
   get slots() { return this.state.slots; }
   count() { return this.state.slots.filter(Boolean).length; }
@@ -269,6 +301,9 @@ export class Satchel {
     this.state.slots[i] = item; this.save(); this.render(); return i;
   }
   remove(i) { this.state.slots[i] = null; this.save(); this.render(); }
+  // a collection's gift, by the collection (perks.js): is one held, and take them back
+  hasPerk(set, kind) { return this.state.slots.some(s => s && s.perk === set && (!kind || s.kind === kind)); }
+  dropPerk(set) { let n = 0; this.state.slots.forEach((s, i) => { if (s && s.perk === set) { this.state.slots[i] = null; n++; } }); if (n) { this.save(); this.render(); } return n; }
   // what the journal holds is what the satchel holds: the Book and Quill once found, every signed book
   sync(book) {
     let changed = false;
@@ -358,7 +393,7 @@ export class Satchel {
       // every bug there is to find: its name in its rarity's colour once clicked, a blank until then
       const list = (o.bugs ? o.bugs() : []) || [];
       this.title(`${list.filter(f => f.found).length}/${list.length}`);
-      if (!list.some(f => f.found)) { row('dim', 'No bugs yet.'); row('dim', ''); row('dim', 'They walk on the walls and the moss.'); row('dim', 'Click one and it is written in here.'); row('dim', ''); }
+      if (!list.some(f => f.found)) { row('dim', 'No bugs caught yet.'); row('dim', ''); row('dim', 'Bugs crawl on the walls and the moss.'); row('dim', 'Click one to add it to your bug book.'); row('dim', ''); }
       list.forEach(f => { const r = row(f.found ? 'bug' : 'dim', f.found ? f.name : '? ? ?', f.found ? f.rarity : null, f.found && o.onBug ? () => o.onBug(f.id) : null); if (f.found) { r.style.color = f.color; const rr = r.querySelector('.r'); if (rr) rr.style.color = f.color; } });
     } else if (tab === 'options') {
       this.title('');
@@ -368,25 +403,36 @@ export class Satchel {
 
   // --- the slots
   render() {
+    // what he does not have yet, each in the next free slot
+    const missing = CATALOGUE.filter(k => !this.has(k));
+    this.locked = this.state.slots.map(s => (s ? null : missing.shift() || null));
     for (let i = 0; i < SLOTS; i++) {
-      const it = this.state.slots[i], cell = this.cells[i];
-      cell.classList.toggle('held', !!it); cell.classList.toggle('selected', i === this.selected);
-      const want = it ? it.kind : '', extra = it ? `${it.book ?? ''}|${it.n ?? ''}` : '';
+      const it = this.state.slots[i], cell = this.cells[i], lk = this.locked[i];
+      cell.classList.toggle('held', !!it); cell.classList.toggle('locked', !!lk); cell.classList.toggle('selected', i === this.selected);
+      const want = it ? it.kind : lk ? 'locked:' + lk : '', extra = it ? `${it.book ?? ''}|${it.n ?? ''}|${it.perk ?? ''}` : '';
       if (cell.dataset.kind === want && cell.dataset.extra === extra) continue;
       cell.dataset.kind = want; cell.dataset.extra = extra;
       cell.innerHTML = '';
-      if (it && ICONS[it.kind]) {
+      if (lk && ICONS[lk]) { const cv = shadeIcon(ICONS[lk]()); cv.className = 'icon'; cell.appendChild(cv); cell.setAttribute('aria-label', this.lockText(lk)); }
+      else if (it && ICONS[it.kind]) {
         const cv = ICONS[it.kind](); cv.className = 'icon'; cell.appendChild(cv); cell.setAttribute('aria-label', this.itemName(it));
-        if (it.kind === 'cigs') { const n = document.createElement('span'); n.className = 'n'; n.textContent = String(it.n ?? 20); cell.appendChild(n); }   // how many are left, in the corner, the old way
+        if (it.kind === 'cigs' || (it.kind === 'shroom' && (it.n ?? 1) > 1)) { const n = document.createElement('span'); n.className = 'n'; n.textContent = String(it.n ?? 20); cell.appendChild(n); }
+        if (it.perk) { const p = document.createElement('span'); p.className = 'perk'; p.title = 'a gift of your moss nft'; cell.appendChild(p); }      // a green pip: this one is a collection's gift   // how many are left, in the corner, the old way
       } else cell.removeAttribute('aria-label');
     }
     if (this.tab === 'bag') this.title(`${this.count()}/${SLOTS}`);
   }
   verbOf(it) { return this.opts.verb ? this.opts.verb(it) : 'Use'; }
+  // what a thing not yet his says of itself: its name, and how it is come by (main.js knows which collection gives it)
+  lockText(kind) { const nm = ITEMS[kind].name, how = this.opts.lockHow ? this.opts.lockHow(kind) : ''; return `${nm} - undiscovered.${how ? ' ' + how : ''}`; }
   name(i) {
     this.named = i;
     const it = i >= 0 ? this.state.slots[i] : null;
     const el = this.$('#sat-name');
+    if (!it && i >= 0 && this.locked[i] && this.tab === 'bag') {
+      el.innerHTML = ''; const q = document.createElement('span'); q.className = 'verb'; q.textContent = 'Undiscovered'; el.appendChild(q); el.appendChild(document.createTextNode(' ' + ITEMS[this.locked[i]].name)); el.classList.add('show');
+      this.say(this.lockText(this.locked[i])); return;
+    }
     if (!it || this.tab !== 'bag') { el.textContent = ''; el.classList.remove('show'); return; }
     el.innerHTML = '';
     const verb = document.createElement('span'); verb.className = 'verb'; verb.textContent = this.verbOf(it);
@@ -404,7 +450,7 @@ export class Satchel {
   tap(i) {
     if (this.menuOpen) { this.closeMenu(); return; }
     const it = this.state.slots[i];
-    if (!it) { this.selected = -1; this.name(-1); this.render(); return; }
+    if (!it) { const lk = this.locked[i]; this.selected = lk ? i : -1; if (!lk) this.say(''); this.name(lk ? i : -1); this.render(); return; }
     if (this.coarse && this.selected !== i) { this.selected = i; this.name(i); this.render(); return; }
     this.use(i);
   }
@@ -417,7 +463,7 @@ export class Satchel {
   examine(i) {
     const it = this.state.slots[i]; if (!it) return;
     const d = ITEMS[it.kind] || {}, text = typeof d.examine === 'function' ? d.examine(it, this.opts.book) : d.examine;
-    this.say(text || 'Nothing remarkable.');
+    this.say((text || 'Nothing remarkable.') + (it.perk && this.opts.perkName ? ` A gift of ${this.opts.perkName(it.perk)}: yours while your wallet holds one.` : ''));
   }
 
   // --- the menu: a right click, or a finger held still on a slot. The item's own action, Examine, Cancel.

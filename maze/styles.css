@@ -7,6 +7,7 @@ html, body { margin: 0; height: 100%; background: #10140f; overflow: hidden; fon
 body[data-mode="loading"] #landing, body[data-mode="landing"] #landing { display: flex; }
 body[data-mode="paused"] #paused { display: flex; }
 body[data-mode="settings"] #settings { display: flex; }
+body[data-mode="replay"] #replay, body[data-mode="ask"] #ask { display: flex; }
 .row { display: flex; align-items: center; gap: 12px; margin: 12px 0; font-size: 15px; color: #d7dfd0; text-align: left; }
 .row span { flex: 1; }
 .row input[type=range] { width: 150px; accent-color: #c9d6b8; }
@@ -27,7 +28,8 @@ body.notes #landing, body.notes #paused { display: none !important; }
 /* --- the start screen: an LCD, after the MQ-01 on the site's front page (pale green glass, dark green type, a cursor
    that inverts its row, the status line at the foot). Jersey 10, the same face as the handheld in the game. */
 @font-face { font-family: "Jersey 10"; src: url("fonts/Jersey10-Regular.woff2") format("woff2"); font-display: block; }
-#landing, #paused, #settings { padding: 10px; }
+#landing, #paused, #settings, .lcdp { padding: 10px; }
+.lcdp .lcd-body { padding-top: 10px; }
 #paused .lcd-body, #settings .lcd-body { padding-top: 10px; }
 /* the settings: each row is a name and its control, in the screen's own ink (and the glass's, under the cursor) */
 :is(#settings) .row.set { display: flex; align-items: center; gap: 10px; font-size: 22px; padding-right: 12px; }
@@ -59,17 +61,17 @@ body.notes #landing, body.notes #paused { display: none !important; }
 .lcd-who:empty { display: none; }
 .lcd-line { margin: 0 18px 2px; color: var(--ink2); font-size: 17px; letter-spacing: 0.03em; }
 .lcd .menu { margin: 8px 12px 6px; display: flex; flex-direction: column; }
-:is(#landing, #paused, #settings) .row { all: unset; box-sizing: border-box; display: block; font: inherit; font-size: 26px; line-height: 1.15; letter-spacing: 0.03em; color: var(--ink); padding: 2px 8px 3px 34px; cursor: pointer; position: relative; }
-:is(#landing, #paused, #settings) .row.sub { font-size: 20px; padding-left: 52px; color: var(--ink2); }
-:is(#landing, #paused, #settings) .row.on { background: var(--ink); color: var(--glass); }
-:is(#landing, #paused, #settings) .row.on::before { content: ''; position: absolute; left: 12px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-left: 11px solid currentColor; border-right: 0; }
-:is(#landing, #paused, #settings) .row:disabled { opacity: 0.45; cursor: default; }
+:is(#landing, #paused, #settings, .lcdp) .row { all: unset; box-sizing: border-box; display: block; font: inherit; font-size: 26px; line-height: 1.15; letter-spacing: 0.03em; color: var(--ink); padding: 2px 8px 3px 34px; cursor: pointer; position: relative; }
+:is(#landing, #paused, #settings, .lcdp) .row.sub { font-size: 20px; padding-left: 52px; color: var(--ink2); }
+:is(#landing, #paused, #settings, .lcdp) .row.on { background: var(--ink); color: var(--glass); }
+:is(#landing, #paused, #settings, .lcdp) .row.on::before { content: ''; position: absolute; left: 12px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-left: 11px solid currentColor; border-right: 0; }
+:is(#landing, #paused, #settings, .lcdp) .row:disabled { opacity: 0.45; cursor: default; }
 .lcd-keys { margin: 6px 18px 0; color: var(--ink2); font-size: 15px; line-height: 1.25; letter-spacing: 0.03em; }
 .lcd-keys span { border: 1px solid var(--ink2); padding: 0 4px; border-radius: 2px; }
 .lcd-foot { border-top: 2px solid var(--ink); background: var(--glass2); color: var(--ink); font-size: 18px; letter-spacing: 0.03em; padding: 4px 12px 5px; min-height: 30px; }
 .lcd-foot #load:not(:empty) + .save-line { display: none; }
 .lcd-foot .save-line:empty::before { content: 'ready'; }
-@media (max-height: 520px) { .lcd-view, .lcd-keys { display: none; } :is(#landing, #paused, #settings) .row { font-size: 22px; } .lcd-who { font-size: 20px; } }
+@media (max-height: 520px) { .lcd-view, .lcd-keys { display: none; } :is(#landing, #paused, #settings, .lcdp) .row { font-size: 22px; } .lcd-who { font-size: 20px; } }
 
 #touchui { position: fixed; inset: 0; pointer-events: none; display: none; }
 body[data-mode="playing"] #touchui { display: block; }
@@ -244,6 +246,8 @@ body.satchel #paused, body.satchel #landing, body.satchel #hud, body.satchel #to
 #sat-slots { position: absolute; inset: 0; transform: scale(var(--k)); transform-origin: 0 0; width: 184px; height: 360px; }
 #sat .slot { position: absolute; width: 40px; height: 40px; padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; cursor: default; transition: none; }
 #sat .slot.held { cursor: pointer; }
+#sat .slot.locked { cursor: help; }
+#sat .slot.locked .icon { opacity: 0.9; }
 #sat .slot.held:hover { background: rgba(255, 220, 150, 0.08); transform: none; }
 #sat .slot.selected { background: rgba(255, 220, 150, 0.16); outline: 1px solid rgba(255, 200, 100, 0.6); outline-offset: -1px; }
 #sat .slot .icon { position: absolute; left: 4px; top: 4px; width: 32px; height: 32px; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; }
@@ -286,7 +290,7 @@ body.satchel #paused, body.satchel #landing, body.satchel #hud, body.satchel #to
 #sat .menu button:hover .verb { color: #ffff00; }
 #sat .said { position: absolute; left: 6px; right: 6px; bottom: 6px; display: none; padding: 4px 5px; z-index: 2; background: #cfc09c; color: #1b140c; border: 1px solid #15110d; box-shadow: inset 1px 1px 0 #efe3c4, inset -1px -1px 0 #9c8d6c; font-size: 8px; line-height: 11px; text-align: left; pointer-events: none; }
 #sat .said.show { display: block; }
-#toast { position: fixed; left: 50%; bottom: max(64px, env(safe-area-inset-bottom)); transform: translateX(-50%); font-family: "Monocraft", monospace; font-size: 18px; line-height: 18px; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; background: rgba(16, 0, 16, 0.85); border: 2px solid rgba(96, 32, 255, 0.55); padding: 8px 12px; white-space: nowrap; pointer-events: none; opacity: 0; z-index: 4; -webkit-font-smoothing: none; }
+#toast { position: fixed; left: 50%; bottom: max(64px, env(safe-area-inset-bottom)); transform: translateX(-50%); font-family: "Monocraft", monospace; font-size: 18px; line-height: 18px; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; background: rgba(16, 0, 16, 0.85); border: 2px solid rgba(96, 32, 255, 0.55); padding: 8px 12px; white-space: nowrap; pointer-events: none; opacity: 0; z-index: 35; -webkit-font-smoothing: none; }
 #toast.show { animation: toast 2.8s ease-out forwards; }
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 8px); } 10% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -360,3 +364,39 @@ body.satchel #paused, body.satchel #landing, body.satchel #hud, body.satchel #to
 }
 body.nohud #hud > #bag-btn { display: flex !important; opacity: 0.4; }
 @media (pointer: coarse) { body.nohud #hud > #bag-btn { display: block !important; } }
+
+/* --- rows that come and go (continue, replay, sign in): the row's own display would otherwise show a hidden one */
+.lcd .row[hidden] { display: none !important; }
+/* a small table on the glass: the perks screen (collection, its gift, held or not) */
+.lcd-table { margin: 2px 18px 6px; font-size: 20px; line-height: 1.2; color: var(--ink2); }
+.lcd-tr { display: flex; gap: 10px; padding: 1px 0; border-bottom: 1px dotted rgba(28, 51, 32, 0.35); }
+.lcd-tr span:nth-child(1) { flex: 0 0 34%; }
+.lcd-tr span:nth-child(2) { flex: 1; }
+.lcd-tr span:nth-child(3) { flex: none; text-align: right; }
+.lcd-tr.held { color: var(--ink); }
+.lcd-tr.held span:nth-child(3) { background: var(--ink); color: var(--glass); padding: 0 6px; }
+#replay-list { display: flex; flex-direction: column; max-height: 46vh; overflow-y: auto; }
+/* a collection's gift in the satchel: a green pip in the slot's corner */
+#sat .slot .perk { position: absolute; right: 2px; top: 2px; width: 4px; height: 4px; background: #2fe04a; box-shadow: 1px 1px 0 #000; pointer-events: none; }
+
+/* --- the SmertGlasses, worn. The rim: the frames at the edge of sight, dark and out of focus, heavier at the top
+   corners and the bridge. The feed: pale green light in the right lens, lines rising and fading as they go. */
+#specs { position: fixed; inset: 0; display: none; pointer-events: none; overflow: hidden; }
+body.specs[data-mode="playing"] #specs, body.specs[data-mode="found"] #specs, body.specs[data-mode="ask"] #specs { display: block; }
+.specs-rim { position: absolute; inset: -15% -10%; border-radius: 44% / 40%; background: rgba(22, 24, 27, 0.2); box-shadow: 0 0 0 1.4vmin rgba(240, 247, 160, 0.82), 0 0 0 100vmax rgba(206, 222, 66, 0.9), inset 0 0 50px 14px rgba(120, 132, 30, 0.5), inset 0 0 120px 30px rgba(8, 9, 10, 0.3); }   /* seen from inside: smoke lenses, the frosted lime frame out of focus in the corners */
+.specs-rim::after { content: ''; position: absolute; left: 50%; bottom: -3%; width: 16%; height: 20%; margin-left: -8%; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: radial-gradient(ellipse at 50% 100%, rgba(206, 222, 66, 0.82) 30%, rgba(206, 222, 66, 0) 72%); }   /* the nose bridge, a blur at the foot of the view */
+#specs.wake .specs-rim { animation: specs-on 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes specs-on { from { transform: translateY(-34%) scale(1.25); opacity: 0; } to { transform: none; opacity: 1; } }
+.specs-feed { position: absolute; right: max(4.5vw, env(safe-area-inset-right)); top: 21%; width: min(31vw, 380px); height: 40%; display: flex; flex-direction: column; font-family: "Jersey 10", "Monocraft", monospace; color: rgba(160, 255, 190, 0.92); text-shadow: 0 0 6px rgba(70, 255, 150, 0.55), 0 0 1px rgba(0, 0, 0, 0.9); text-align: left; }
+#specs.wake .specs-feed { animation: specs-feed 1.1s ease-out both; }
+@keyframes specs-feed { 0%, 45% { opacity: 0; } 55% { opacity: 1; } 62% { opacity: 0.3; } 100% { opacity: 1; } }
+.specs-head { flex: none; font-size: 15px; letter-spacing: 0.2em; padding-bottom: 3px; border-bottom: 1px solid rgba(160, 255, 190, 0.45); color: rgba(160, 255, 190, 0.7); }
+.specs-head::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 8px; background: #7dffa0; box-shadow: 0 0 6px #7dffa0; animation: blink 1.6s steps(1) infinite; }
+.specs-note { flex: none; font-size: 17px; line-height: 1.15; margin-top: 4px; color: rgba(160, 255, 190, 0.6); }
+.specs-note:empty { display: none; }
+.specs-lines { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 34%); mask-image: linear-gradient(to bottom, transparent 0, #000 34%); }
+.specs-line { flex: none; font-size: clamp(17px, 1.75vw, 23px); line-height: 1.12; margin-top: 5px; overflow-wrap: anywhere; animation: specs-line 0.5s ease-out both; }
+.specs-line b { font-weight: 400; color: #e9fff0; }
+@keyframes specs-line { from { opacity: 0; transform: translateY(1.2em); } to { opacity: 1; transform: none; } }
+@media (pointer: coarse) { .specs-feed { top: 30%; width: min(40vw, 300px); height: 34%; } }
+@media (pointer: coarse) and (orientation: portrait) { .specs-feed { right: 110px; top: 16%; width: 52vw; height: 26%; } }

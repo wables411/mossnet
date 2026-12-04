@@ -8,7 +8,7 @@
 // light catches seams, ribs and stitches) and what it is made of (how matt, how worn).
 //
 // A pair is a colourway on that construction: the colours of its panels, the cloth of its back, the print on it.
-// The nine pairs are this game's own (the eight places, and the black pair he starts with).
+// The pairs are this game's own (the black pair he starts with, the eight places, and one a wallet alone unlocks).
 //
 // A pair is earned by getting out of a maze for the first time: the pair for maze N (GLOVES[N]).
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
@@ -19,7 +19,7 @@ const hex = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 // finger ribs). print: what is printed on the back's cloth (0 none, 1 camouflage, 2 weave, 3 grain, 4 chevrons,
 // 5 twill, 6 stripes, 7 a run of colour from cuff to fingertips, 8 scales) in colours a and b. wear: 0 new .. 1 old.
 export const GLOVES = [
-  { id: 'field', mark: 'smiley', name: 'Remilia Yellow', need: 0, main: 0xf5d312, panel: 0x1b1b1d, trim: 0x0e0e10, mesh: 0x1c1c1e, palm: 0x2c2a27, guard: 0x141416, print: 0, a: 0xf5d312, b: 0xf5d312, wear: 0.3 },
+  { id: 'field', name: 'Field Black', need: 0, main: 0x3a3d40, panel: 0x232426, trim: 0x8a9a45, mesh: 0x1c1d1f, palm: 0x4a443d, guard: 0x1a1a1c, print: 0, a: 0x3a3d40, b: 0x3a3d40, wear: 0.55 },
   { id: 'mosscamo', mark: 'feint', name: 'Moss Camo', need: 1, main: 0x6f8238, panel: 0x2c3320, trim: 0xd9c67a, mesh: 0x252b1a, palm: 0x8c7a55, guard: 0x1e2315, print: 1, a: 0x34461f, b: 0xa8ad68, wear: 0.6 },
   { id: 'crimson', mark: 'radbro', name: 'Olive Plate', need: 2, main: 0x66752f, panel: 0x111210, trim: 0x0d0e0c, mesh: 0x0e0f0e, palm: 0x23261c, guard: 0x55642a, print: 3, a: 0x47541f, b: 0x76863a, wear: 0.8 },
   { id: 'bone', mark: 'feint', name: 'Bone Leather', need: 3, main: 0xd6cab0, panel: 0xa89470, trim: 0x6a4a2c, mesh: 0x8a7a5c, palm: 0xb9a57e, guard: 0x5a4630, print: 3, a: 0xa8946f, b: 0xd9cdb4, wear: 0.7 },
@@ -28,6 +28,8 @@ export const GLOVES = [
   { id: 'tiger', mark: 'radbro', name: 'Tiger Stripe', need: 6, main: 0xff6a00, panel: 0xf05a00, trim: 0x0d0805, mesh: 0x1a0f07, palm: 0x2a1c12, guard: 0xff7a0a, print: 6, a: 0x0d0805, b: 0xff6a00, wear: 0.3 },
   { id: 'fade', mark: 'lawb', name: 'Dusk Run', need: 7, main: 0xd9338f, panel: 0x24276a, trim: 0xf2c23a, mesh: 0x1c1e55, palm: 0x35305a, guard: 0x191b47, print: 7, a: 0x3a4be0, b: 0xf08a3a, wear: 0.2 },
   { id: 'snake', mark: 'moss', name: 'Swamp Scale', need: 8, main: 0x13a05a, panel: 0x0c3a23, trim: 0xc9e86a, mesh: 0x0a2c17, palm: 0x26382b, guard: 0x08200f, print: 8, a: 0x073a22, b: 0x7fe09a, wear: 0.4 },
+  // not a maze's pair (need -1): his only while a connected wallet holds what its mark asks for
+  { id: 'remilia', mark: 'smiley', name: 'Remilia Yellow', need: -1, main: 0xf5d312, panel: 0x1b1b1d, trim: 0x0e0e10, mesh: 0x1c1c1e, palm: 0x2c2a27, guard: 0x141416, print: 0, a: 0xf5d312, b: 0xf5d312, wear: 0.3 },
 ];
 export const gloveOf = id => GLOVES.find(g => g.id === id) || GLOVES[0];
 // the pairs a player has: the first, and one for each maze got out of (records.fastest holds a time for each)

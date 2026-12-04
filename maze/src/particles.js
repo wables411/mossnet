@@ -2,9 +2,9 @@
 // and snow where the weather has them, and after dark the fireflies of the
 // places that have them, blinking over the water on their own clocks.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { streakTexture } from './geometry.js?v=fa62bf8c';
-import { wind } from './wind.js?v=fa62bf8c';
-import { torchPoints } from './torch.js?v=fa62bf8c';
+import { streakTexture } from './geometry.js?v=9e715db3';
+import { wind } from './wind.js?v=9e715db3';
+import { torchPoints } from './torch.js?v=9e715db3';
 
 function softDot(size = 64) {
   const c = document.createElement('canvas'); c.width = c.height = size;

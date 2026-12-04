@@ -1,37 +1,37 @@
 // RadMoss: Lost in The Moss (the 3D moss maze): boot, the level flow, the landing page and the HUD.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=fa62bf8c';
-import { Player, EYE } from './player.js?v=fa62bf8c';
-import { Canopy, Body } from './shadow.js?v=fa62bf8c';
-import { World } from './world.js?v=fa62bf8c';
-import { makeSky } from './sky.js?v=fa62bf8c';
-import { Post } from './post.js?v=fa62bf8c';
-import { Particles } from './particles.js?v=fa62bf8c';
-import { Ambience } from './audio.js?v=fa62bf8c';
-import { records, fmtTime } from './score.js?v=fa62bf8c';
-import { scentOf } from './scent.js?v=fa62bf8c';
-import { Textures, makeStrandTexture } from './materials.js?v=fa62bf8c';
-import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=fa62bf8c';
-import { wind } from './wind.js?v=fa62bf8c';
-import { Shoots } from './shoots.js?v=fa62bf8c';
-import { Governor } from './governor.js?v=fa62bf8c';
-import { Models } from './models.js?v=fa62bf8c';
-import { updateWhimsy } from './whimsy.js?v=fa62bf8c';
-import { Book, drawBookIcon } from './book.js?v=fa62bf8c';
-import { Finds, FINDS, FIND_ORDER } from './finds.js?v=fa62bf8c';
-import { Satchel } from './satchel.js?v=fa62bf8c';
-import { Flashlight, TORCH_ANGLE } from './torch.js?v=fa62bf8c';
-import { Hands, POSES, HOLD, LIGHT, MOTION, handFoley } from './hands.js?v=fa62bf8c';
-import { Handheld, remiliaToken } from './handheld.js?v=fa62bf8c';
+import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=9e715db3';
+import { Player, EYE } from './player.js?v=9e715db3';
+import { Canopy, Body } from './shadow.js?v=9e715db3';
+import { World } from './world.js?v=9e715db3';
+import { makeSky } from './sky.js?v=9e715db3';
+import { Post } from './post.js?v=9e715db3';
+import { Particles } from './particles.js?v=9e715db3';
+import { Ambience } from './audio.js?v=9e715db3';
+import { records, fmtTime } from './score.js?v=9e715db3';
+import { scentOf } from './scent.js?v=9e715db3';
+import { Textures, makeStrandTexture } from './materials.js?v=9e715db3';
+import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=9e715db3';
+import { wind } from './wind.js?v=9e715db3';
+import { Shoots } from './shoots.js?v=9e715db3';
+import { Governor } from './governor.js?v=9e715db3';
+import { Models } from './models.js?v=9e715db3';
+import { updateWhimsy } from './whimsy.js?v=9e715db3';
+import { Book, drawBookIcon } from './book.js?v=9e715db3';
+import { Finds, FINDS, FIND_ORDER } from './finds.js?v=9e715db3';
+import { Satchel } from './satchel.js?v=9e715db3';
+import { Flashlight, TORCH_ANGLE } from './torch.js?v=9e715db3';
+import { Hands, POSES, HOLD, LIGHT, MOTION, handFoley } from './hands.js?v=9e715db3';
+import { Handheld, remiliaToken } from './handheld.js?v=9e715db3';
 import { mountReport } from '../report.js?v=4934f950';
-import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=fa62bf8c';
-import { Cloud } from './cloud.js?v=fa62bf8c';
-import { gated, guest, kept, rnSession } from './store.js?v=fa62bf8c';
-import { Specs } from './specs.js?v=fa62bf8c';
-import { PERKS, readPerks } from './perks.js?v=fa62bf8c';
-import { Trip } from './trip.js?v=fa62bf8c';
-import { GLOVES, gloveOf, glovesHeld, GLOVE_HOLDS } from './gloves.js?v=fa62bf8c';
-import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=fa62bf8c';
+import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=9e715db3';
+import { Cloud } from './cloud.js?v=9e715db3';
+import { gated, guest, kept, rnSession } from './store.js?v=9e715db3';
+import { Specs } from './specs.js?v=9e715db3';
+import { PERKS, readPerks } from './perks.js?v=9e715db3';
+import { Trip } from './trip.js?v=9e715db3';
+import { GLOVES, gloveOf, glovesHeld, GLOVE_HOLDS } from './gloves.js?v=9e715db3';
+import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=9e715db3';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -275,7 +275,7 @@ const satchel = new Satchel($, {
     { label: 'Report a bug or an idea', value: 'Open', run: () => { satchel.close(true); showNotes(true); } },
   ],
   // every pair of gloves there is: the ones he has can be put on, the rest say which maze gives them
-  gloves: () => { const mine = myGloves(); return GLOVES.map(g => ({ id: g.id, name: g.name, main: g.main, panel: g.panel, trim: g.trim, held: mine.includes(g), worn: hands.glove === g.id, how: `Get out of maze ${g.need} to unlock${GLOVE_HOLDS[g.mark] ? `, or hold ${GLOVE_HOLDS[g.mark].what} in a connected wallet` : ''}.` })); },
+  gloves: () => { const mine = myGloves(); return GLOVES.map(g => ({ id: g.id, name: g.name, main: g.main, panel: g.panel, trim: g.trim, held: mine.includes(g), worn: hands.glove === g.id, how: g.need > 0 ? `Get out of maze ${g.need} to unlock${GLOVE_HOLDS[g.mark] ? `, or hold ${GLOVE_HOLDS[g.mark].what} in a connected wallet` : ''}.` : GLOVE_HOLDS[g.mark] ? `Hold ${GLOVE_HOLDS[g.mark].what} in a connected wallet to unlock.` : '' })); },
   onGlove: id => wearGloves(id),
   perkName: set =>(PERKS.find(p => p.set === set) || {}).name || set,
   // how a thing not yet his is come by: the collection that gives it, and whether it lies somewhere in the mazes

@@ -5,15 +5,15 @@
 // is overhead, the moss curtains and crest tufts, the props the location
 // calls for, and the exit opening.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { WALL } from './maze.js?v=fa62bf8c';
-import { noise3, fbm3 } from './noise.js?v=fa62bf8c';
-import { makeMossMaterial, FACE_MARKS } from './materials.js?v=fa62bf8c';
-import { hangClumpGeometry, MeshBuilder, disp, setCarve, makeLowField, curtainTexture, beardTexture, drapeTexture, vineTexture, grassClumpGeometry, bladeTexture, TUFT_VARIANTS, shaftTexture, glowTexture } from './geometry.js?v=fa62bf8c';
-import { buildCanopy, buildTrees, buildCaveCeiling, buildVaults, buildLogs, buildBoulders, buildMushrooms, buildPlants, buildStream, buildCushions, buildBoughMoss, buildScans, buildLogWalls, buildTrunkWalls, buildWater, wallSpots } from './props.js?v=fa62bf8c';
-import { buildWhimsy } from './whimsy.js?v=fa62bf8c';
-import { mossTypes } from './locations.js?v=fa62bf8c';
-import { makeCardMaterial, cardDepthMaterial, wind } from './wind.js?v=fa62bf8c';
-import { Passability } from './passable.js?v=fa62bf8c';
+import { WALL } from './maze.js?v=9e715db3';
+import { noise3, fbm3 } from './noise.js?v=9e715db3';
+import { makeMossMaterial, FACE_MARKS } from './materials.js?v=9e715db3';
+import { hangClumpGeometry, MeshBuilder, disp, setCarve, makeLowField, curtainTexture, beardTexture, drapeTexture, vineTexture, grassClumpGeometry, bladeTexture, TUFT_VARIANTS, shaftTexture, glowTexture } from './geometry.js?v=9e715db3';
+import { buildCanopy, buildTrees, buildCaveCeiling, buildVaults, buildLogs, buildBoulders, buildMushrooms, buildPlants, buildStream, buildCushions, buildBoughMoss, buildScans, buildLogWalls, buildTrunkWalls, buildWater, wallSpots } from './props.js?v=9e715db3';
+import { buildWhimsy } from './whimsy.js?v=9e715db3';
+import { mossTypes } from './locations.js?v=9e715db3';
+import { makeCardMaterial, cardDepthMaterial, wind } from './wind.js?v=9e715db3';
+import { Passability } from './passable.js?v=9e715db3';
 
 // the photo sets: texture repeats per metre, a tint over the photo, a tint over the moss grown on it
 export const MATERIAL_SPECS = {

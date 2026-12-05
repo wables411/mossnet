@@ -1,37 +1,38 @@
 // RadMoss: Lost in The Moss (the 3D moss maze): boot, the level flow, the landing page and the HUD.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=9e715db3';
-import { Player, EYE } from './player.js?v=9e715db3';
-import { Canopy, Body } from './shadow.js?v=9e715db3';
-import { World } from './world.js?v=9e715db3';
-import { makeSky } from './sky.js?v=9e715db3';
-import { Post } from './post.js?v=9e715db3';
-import { Particles } from './particles.js?v=9e715db3';
-import { Ambience } from './audio.js?v=9e715db3';
-import { records, fmtTime } from './score.js?v=9e715db3';
-import { scentOf } from './scent.js?v=9e715db3';
-import { Textures, makeStrandTexture } from './materials.js?v=9e715db3';
-import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=9e715db3';
-import { wind } from './wind.js?v=9e715db3';
-import { Shoots } from './shoots.js?v=9e715db3';
-import { Governor } from './governor.js?v=9e715db3';
-import { Models } from './models.js?v=9e715db3';
-import { updateWhimsy } from './whimsy.js?v=9e715db3';
-import { Book, drawBookIcon } from './book.js?v=9e715db3';
-import { Finds, FINDS, FIND_ORDER } from './finds.js?v=9e715db3';
-import { Satchel } from './satchel.js?v=9e715db3';
-import { Flashlight, TORCH_ANGLE } from './torch.js?v=9e715db3';
-import { Hands, POSES, HOLD, LIGHT, MOTION, handFoley } from './hands.js?v=9e715db3';
-import { Handheld, remiliaToken } from './handheld.js?v=9e715db3';
+import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=11e55b64';
+import { Player, EYE } from './player.js?v=11e55b64';
+import { Canopy, Body } from './shadow.js?v=11e55b64';
+import { World } from './world.js?v=11e55b64';
+import { makeSky } from './sky.js?v=11e55b64';
+import { Post } from './post.js?v=11e55b64';
+import { Particles } from './particles.js?v=11e55b64';
+import { Ambience } from './audio.js?v=11e55b64';
+import { records, fmtTime } from './score.js?v=11e55b64';
+import { scentOf } from './scent.js?v=11e55b64';
+import { Textures, makeStrandTexture } from './materials.js?v=11e55b64';
+import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=11e55b64';
+import { wind } from './wind.js?v=11e55b64';
+import { Shoots } from './shoots.js?v=11e55b64';
+import { Governor } from './governor.js?v=11e55b64';
+import { Models } from './models.js?v=11e55b64';
+import { updateWhimsy } from './whimsy.js?v=11e55b64';
+import { Book, drawBookIcon } from './book.js?v=11e55b64';
+import { Finds, FINDS, FIND_ORDER } from './finds.js?v=11e55b64';
+import { Satchel } from './satchel.js?v=11e55b64';
+import { Flashlight, TORCH_ANGLE } from './torch.js?v=11e55b64';
+import { Hands, POSES, HOLD, LIGHT, MOTION, handFoley } from './hands.js?v=11e55b64';
+import { Handheld, remiliaToken } from './handheld.js?v=11e55b64';
 import { mountReport } from '../report.js?v=4934f950';
-import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=9e715db3';
-import { Cloud } from './cloud.js?v=9e715db3';
-import { gated, guest, kept, rnSession } from './store.js?v=9e715db3';
-import { Specs } from './specs.js?v=9e715db3';
-import { PERKS, readPerks } from './perks.js?v=9e715db3';
-import { Trip } from './trip.js?v=9e715db3';
-import { GLOVES, gloveOf, glovesHeld, GLOVE_HOLDS } from './gloves.js?v=9e715db3';
-import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=9e715db3';
+import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=11e55b64';
+import { Cloud } from './cloud.js?v=11e55b64';
+import { gated, guest, kept, rnSession } from './store.js?v=11e55b64';
+import { Specs } from './specs.js?v=11e55b64';
+import { PERKS, readPerks } from './perks.js?v=11e55b64';
+import { Trip } from './trip.js?v=11e55b64';
+import { GLOVES, gloveOf, glovesHeld, GLOVE_HOLDS } from './gloves.js?v=11e55b64';
+import { Intro } from './intro.js?v=11e55b64';
+import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=11e55b64';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -1131,9 +1132,31 @@ $('#enter').addEventListener('click', () => {
   ambience.start(); ambience.resume();
   records.runStarted();
   state.runTime = 0; state.replay = null; state.walking = true;
-  const go = () => { saveWalk(true); (wakes ? wakeUp : begin)(); };
+  const go = () => { saveWalk(true); if (!wakes) begin(); else if (wantsIntro()) playIntro(wakeUp); else wakeUp(); };
   if (state.mode !== 'landing') newLevel(1).then(go); else go();
 });
+// Before the first waking-up: how he came to be on the floor (intro.js). Once per browser; ?intro=1 shows it
+// again, ?intro=0 never. The forest is not heard until he is in it.
+const INTRO_SEEN = 'moss-maze-intro-v1';
+let intro = null;
+function wantsIntro() {
+  const p = params.get('intro'); if (p === '0') return false; if (p === '1') return true;
+  try { return !localStorage.getItem(INTRO_SEEN); } catch { return false; }
+}
+function playIntro(then) {
+  if (!intro) intro = new Intro(renderer);
+  setMode('intro');
+  if (!coarse) player.requestLock();
+  const quiet = v => { if (ambience.master && !ambience.muted) ambience.master.gain.setTargetAtTime(v, ambience.ctx.currentTime, v ? 2.2 : 0.05); };
+  quiet(0);
+  intro.load().then(() => intro.start(ambience, () => {
+    try { localStorage.setItem(INTRO_SEEN, '1'); } catch { /* storage blocked */ }
+    quiet(0.7);
+    const it = intro; intro = null; setTimeout(() => it.dispose(), 0);
+    state.lastT = performance.now() / 1000;
+    then();
+  })).catch(err => { console.error(err); intro = null; quiet(0.7); then(); });
+}
 $('#resume').addEventListener('click', begin);
 $('#quit').addEventListener('click', async () => {
   // out of the gallery: straight back to the start screen, with the first place behind it again
@@ -1310,6 +1333,7 @@ function frame() {
   const rawDt = now - state.lastT;
   let dt = Math.min(0.05, rawDt); state.lastT = now;
   if (state.mode === 'loading') return;
+  if (state.mode === 'intro') { if (intro && intro.on) { intro.update(Math.min(0.25, rawDt)); if (window.MM && MM.afterFrame) MM.afterFrame(); } return; }
   if (state.mode === 'playing') governor.tick(rawDt * 1000);
   const playing = state.mode === 'playing';
   if (playing) { state.mazeTime += dt; state.runTime += dt; }
@@ -1417,6 +1441,7 @@ function frame() {
   // the shadow map refreshes less often when the budget is tight; the sun barely moves between frames
   if (++shadowFrame % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   post.render(scene, camera, now, hands.visible ? hands : null);
+  if (window.MM && MM.afterFrame) MM.afterFrame();      // (a test's hook: the picture just drawn, before the browser takes it)
   beetles.rendered();
   // now and then the governor asks what a frame really costs: reading one pixel back waits for the GPU to finish
   // while waking, every frame is timed, once the blur has cleared enough for the cost to be the true one
@@ -1428,4 +1453,4 @@ cloud.start().finally(() => checkPerks());
 frame();
 
 // debug handle
-window.MM = { looksGreen, trip, eatShroom, flickLighter, checkShroom, frame, state, player, world, scene, renderer, newLevel, setMode, post, quality, particles, sun, hemi, shoots, governor, textures, models, book, finds, ambience, tapped, foundFind, openBook, satchel, openSatchel, torch, toggleTorch, canopy, body, hands, handheld, toggleSmoke, toggleDevice, toggleRazor, POSES, HOLD, LIGHT, MOTION, snap, cameraShot, cloud, gallery, enterGallery, beetles, showBug, caughtBug, specs, toggleSpecs, perks, checkPerks, continueWalk, replay, saveWalk, readWalk, nextGloves, GLOVES, settings, doors, guest };
+window.MM = { get intro() { return intro; }, playIntro, wakeUp, lids, Intro, looksGreen, trip, eatShroom, flickLighter, checkShroom, frame, state, player, world, scene, renderer, newLevel, setMode, post, quality, particles, sun, hemi, shoots, governor, textures, models, book, finds, ambience, tapped, foundFind, openBook, satchel, openSatchel, torch, toggleTorch, canopy, body, hands, handheld, toggleSmoke, toggleDevice, toggleRazor, POSES, HOLD, LIGHT, MOTION, snap, cameraShot, cloud, gallery, enterGallery, beetles, showBug, caughtBug, specs, toggleSpecs, perks, checkPerks, continueWalk, replay, saveWalk, readWalk, nextGloves, GLOVES, settings, doors, guest };

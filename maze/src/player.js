@@ -2,9 +2,9 @@
 // arrows, a virtual stick and drag-look on touch, grid collision, and the
 // handheld-camera feel (step bob, breathing, low-frequency sway, autofocus).
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { WALL } from './maze.js?v=9e715db3';
-import { noise3 } from './noise.js?v=9e715db3';
-import { disp } from './geometry.js?v=9e715db3';
+import { WALL } from './maze.js?v=11e55b64';
+import { noise3 } from './noise.js?v=11e55b64';
+import { disp } from './geometry.js?v=11e55b64';
 
 export const EYE = 1.62;
 

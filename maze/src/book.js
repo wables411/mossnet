@@ -9,7 +9,7 @@
 //
 // The book has to be found first: `found` is false until the pickup in maze 1
 // is walked over, and the whole UI stays hidden until then.
-import { kept } from './store.js?v=9e715db3';
+import { kept } from './store.js?v=11e55b64';
 const KEY = 'moss-maze-book-v1';
 export const COLS = 19;         // characters across a page (114 px at 6 px a glyph)
 export const LINES = 14;        // lines down a page (128 px at 9 px a line)

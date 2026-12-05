@@ -17,8 +17,8 @@
 // Two devices at once: every write says which copy of the account's save it was made from (the time the site gave
 // with it). If another device has written since, the site refuses the write and hands back what it holds; that is
 // folded in here and the two go up together. So a write is never laid over one it has not seen.
-import { remiliaToken } from './handheld.js?v=9e715db3';
-import { kept, guest } from './store.js?v=9e715db3';
+import { remiliaToken } from './handheld.js?v=11e55b64';
+import { kept, guest } from './store.js?v=11e55b64';
 
 const KEYS = { records: 'moss-maze-records-v1', bugs: 'moss-maze-bugs-v1', finds: 'moss-maze-finds-v1', satchel: 'moss-maze-satchel-v1', book: 'moss-maze-book-v1', walk: 'moss-maze-walk-v1' };
 const META = 'moss-maze-cloud-v1';

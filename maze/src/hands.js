@@ -9,10 +9,10 @@
 // themselves in the picture's alpha, which is how the camera pass knows to keep them sharp (post.js).
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
-import { buildMQ01 } from './mq01.js?v=11e55b64';
-import { wind } from './wind.js?v=11e55b64';
-import { Razor } from './razor.js?v=11e55b64';
-import { gloveMaterial, wearGlove, gloveOf, handAnatomy } from './gloves.js?v=11e55b64';
+import { buildMQ01 } from './mq01.js?v=8a0df241';
+import { wind } from './wind.js?v=8a0df241';
+import { Razor } from './razor.js?v=8a0df241';
+import { gloveMaterial, wearGlove, gloveOf, handAnatomy } from './gloves.js?v=8a0df241';
 
 const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };

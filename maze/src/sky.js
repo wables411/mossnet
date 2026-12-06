@@ -5,8 +5,8 @@
 // the sun becomes a small cold moon with a halo, a few stars show where the
 // canopy opens, and at dusk the horizon toward the sun keeps a warm band.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { GLSL_COMMON } from './materials.js?v=11e55b64';
-import { leafMask } from './shadow.js?v=11e55b64';
+import { GLSL_COMMON } from './materials.js?v=8a0df241';
+import { leafMask } from './shadow.js?v=8a0df241';
 
 const NIGHT_ZENITH = new THREE.Color(0x060a16), DUSK_WARM = new THREE.Color(0xc98a58);
 // the sky itself, behind the leaves: brighter than anything under the trees, so the camera blows it out the way a
@@ -90,6 +90,7 @@ export function makeSky(scene, renderer, fogColor, sunDir) {
   mat.toneMapped = true;
   const dome = new THREE.Mesh(geo, mat);
   dome.frustumCulled = false;
+  dome.renderOrder = 10;      // after everything solid: the sky is only worked out where it shows between them
   scene.add(dome);
 
   // environment: a 64x32 equirect gradient, prefiltered, rebuilt for each place's palette

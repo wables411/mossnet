@@ -5,11 +5,11 @@
 // stream cut into the floor, a still water level.
 // Each builder takes the build context from World and adds to ctx.group.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { MeshBuilder, disp, withAO, hangClumpGeometry, grassClumpGeometry, bladeTexture, lumpGeometry, fernGeometry, frondTexture, leafPlantGeometry, leafBladeTexture, leafTexture, mushroomTexture, spanishMossTexture } from './geometry.js?v=11e55b64';
-import { fbm3, noise3 } from './noise.js?v=11e55b64';
-import { GLSL_COMMON, makeMossMaterial } from './materials.js?v=11e55b64';
-import { makeCardMaterial } from './wind.js?v=11e55b64';
-import { MATERIAL_SPECS } from './world.js?v=11e55b64';
+import { MeshBuilder, disp, withAO, hangClumpGeometry, grassClumpGeometry, bladeTexture, lumpGeometry, fernGeometry, frondTexture, leafPlantGeometry, leafBladeTexture, leafTexture, mushroomTexture, spanishMossTexture } from './geometry.js?v=8a0df241';
+import { fbm3, noise3 } from './noise.js?v=8a0df241';
+import { GLSL_COMMON, makeMossMaterial } from './materials.js?v=8a0df241';
+import { makeCardMaterial } from './wind.js?v=8a0df241';
+import { MATERIAL_SPECS } from './world.js?v=8a0df241';
 
 // the material a prop borrows from its place's kit
 const kitSpec = (loc, key, fallback) => MATERIAL_SPECS[(loc.kit && loc.kit[key]) || fallback] || MATERIAL_SPECS[fallback];
@@ -1237,9 +1237,17 @@ export function buildLogWalls(ctx) {
     if (k) items[items.length - 1][7] = true;
   }
   if (!items.length) return;
-  const mesh = instanced(geo, mats.solid, items.length);
+  // In pieces three tiles square, not as one: a piece that is out of view is not sent to the card at all, and the
+  // pile on a piece that is far off is not drawn (world.cullFuzz). As one, every log of the maze and each of its
+  // four shells went every frame, four and a half million triangles wherever he looked, and no setting eased it.
   const qRoll = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
-  items.forEach(([px, py, pz, yaw, r, len, tilt, topmost, roll, squash], i) => {
+  const pieces = new Map(), PIECE = c * 3;
+  for (const it of items) { const key = Math.floor(it[0] / PIECE) + ',' + Math.floor(it[2] / PIECE); if (!pieces.has(key)) pieces.set(key, []); pieces.get(key).push(it); }
+  const layers = world.q.high ? 4 : 2, fuzzMats = [];
+  for (let k = 0; k < layers; k++) { const fm = makeMossMaterial({ ...mats.opts, fuzz: true, shells: layers, shellIndex: k }); world.materials.push(fm); fuzzMats.push(fm); }
+  for (const list of pieces.values()) {
+  const mesh = instanced(geo, mats.solid, list.length);
+  list.forEach(([px, py, pz, yaw, r, len, tilt, topmost, roll, squash], i) => {
     // lay it down (x), turn it along the wall (y), and roll it about its own axis first so each log shows a different side
     E.set(Math.PI / 2 + tilt, yaw, 0, 'YXZ'); Q.setFromEuler(E);
     qRoll.setFromAxisAngle(yAxis, roll || 0); Q.multiply(qRoll);
@@ -1254,15 +1262,17 @@ export function buildLogWalls(ctx) {
       for (const [dx, dy] of alongX ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]]) if (open(gx + dx, gz + dy)) (ctx.logSides = ctx.logSides || []).push({ x: px + dx * (r * 1.1 + 0.01), y: py, z: pz + dy * (r * 1.1 + 0.01), nx: dx, nz: dy, ax: Math.sin(yaw), az: Math.cos(yaw), half: len / 2 - r * 0.6 });
     }
   });
+  mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere();
   group.add(mesh);
   world.shootSources.push({ mesh, kind: 'log', cover: 0.7 });
   // fuzz on the logs: a few shells
-  const layers = world.q.high ? 4 : 2;
+  const shells = [];
   for (let k = 0; k < layers; k++) {
-    const fm = makeMossMaterial({ ...mats.opts, fuzz: true, shells: layers, shellIndex: k });
-    const f = new THREE.InstancedMesh(geo, fm, items.length);
-    f.instanceMatrix = mesh.instanceMatrix; f.receiveShadow = true; f.castShadow = false;
-    world.materials.push(fm); group.add(f);
+    const f = new THREE.InstancedMesh(geo, fuzzMats[k], list.length);
+    f.instanceMatrix = mesh.instanceMatrix; f.receiveShadow = true; f.castShadow = false; f.boundingSphere = mesh.boundingSphere.clone();
+    group.add(f); shells.push(f);
+  }
+  world.farFuzz.push({ at: mesh.boundingSphere.center.clone(), r: mesh.boundingSphere.radius, shells });
   }
 }
 

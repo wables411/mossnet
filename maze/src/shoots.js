@@ -14,10 +14,10 @@
 // where they are shrunk to nothing. The rebuild runs a few milliseconds per
 // frame into a second buffer and is swapped in when complete.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { canvasTexture, dispFast } from './geometry.js?v=11e55b64';
-import { mulberry32 } from './maze.js?v=11e55b64';
-import { GLSL_SWAY, wind } from './wind.js?v=11e55b64';
-import { FACE_MARKS, FACE_GLSL } from './materials.js?v=11e55b64';
+import { canvasTexture, dispFast } from './geometry.js?v=8a0df241';
+import { mulberry32 } from './maze.js?v=8a0df241';
+import { GLSL_SWAY, wind } from './wind.js?v=8a0df241';
+import { FACE_MARKS, FACE_GLSL } from './materials.js?v=8a0df241';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const REACH_RIM = 1.2;   // metres over which a shoot shrinks to nothing at the lobe's edge
@@ -226,7 +226,7 @@ export class Shoots {
       // a few milliseconds a frame, then swap the finished pool in
       const t0 = performance.now();
       let r;
-      do { r = this.job.next(); } while (!r.done && performance.now() - t0 < 2.5);
+      do { r = this.job.next(); } while (!r.done && performance.now() - t0 < 1.8);
       if (r.done) {
         const back = this.pools[1 - this.front];
         back.mesh.count = r.value;
@@ -291,7 +291,7 @@ export class Shoots {
     const W = this.world, max = this.budget;
     const { c, H, cover, coverFloor, species, faces, openCells, sources, floorY } = W;
     const colors = species;
-    let i = 0, work = 0;
+    let i = 0, work = 0, tried = 0;      // (tried: every candidate looked at, kept or not; the pauses are counted in these, so a stretch of bare rock that keeps none cannot run on for a whole frame)
     // the lobe: how far the scatter reaches toward (x, z); the shader shrinks the last REACH_RIM metres of it
     const reach = (x, z) => { const dx = x - pp.x, dz = z - pp.z; return this.reachAt(dx, dz, Math.hypot(dx, dz)); };
     // shoots per square metre fall away with distance as the inverse square would, floored: far moss is a
@@ -322,6 +322,7 @@ export class Shoots {
         const dd = dispFast(x, hy, z, H); x += dd[0]; z += dd[2];
         const dp = Math.hypot(x - pp.x, z - pp.z);
         const m = dp > reach(x, z) ? 0 : this.mossAt(x, hy, z, 0, cover, f.nx, f.nz);
+        if ((++tried & 255) === 0) yield;
         if (m < 0.5 || r1 > (m - 0.45) * 1.8) { Shoots.skip(rng); continue; }
         this.place(pool, i++, x + f.nx * 0.01, hy + dd[1] * 0.3, z + f.nz * 0.01, f.nx, 0.15, f.nz, colors[ci], hh, rng, b);
         if ((i & 255) === 0) yield;
@@ -355,6 +356,7 @@ export class Shoots {
       for (let k = 0; k < n && i < floorMax; k++) {
         const x = (gx - e[0] + rng() * wx) * c, z = (gz - e[2] + rng() * wz) * c, r1 = rng(), hh = h0 + rng() * (h1 - h0), ci = Math.floor(rng() * colors.length);
         const dp = Math.hypot(x - pp.x, z - pp.z);
+        if ((++tried & 255) === 0) yield;
         const fd = footDist ? footDist(x, z) : 1;
         // under a bank, or out over a neighbouring open cell (which grows its own): nothing
         const ox = Math.floor(x / c), oz = Math.floor(z / c);
@@ -393,6 +395,7 @@ export class Shoots {
             p.set(smp[k2 * 6], smp[k2 * 6 + 1], smp[k2 * 6 + 2]); nrm.set(smp[k2 * 6 + 3], smp[k2 * 6 + 4], smp[k2 * 6 + 5]);
             p.applyMatrix4(m4); nrm.applyQuaternion(q).normalize();
             const dp = Math.hypot(p.x - pp.x, p.z - pp.z);
+            if ((++tried & 255) === 0) yield;
             if (nrm.y < 0.15 || r1 > 0.25 + 0.75 * nrm.y || dp > reach(p.x, p.z)) { Shoots.skip(rng); continue; }
             this.place(pool, i++, p.x, p.y, p.z, nrm.x, nrm.y, nrm.z, colors[ci], hh, rng, b);
           }
@@ -411,6 +414,7 @@ export class Shoots {
           }
           p.applyMatrix4(m4); nrm.applyQuaternion(q).normalize();
           const dp = Math.hypot(p.x - pp.x, p.z - pp.z);
+          if ((++tried & 255) === 0) yield;
           if (nrm.y < -0.1 || r1 > 0.4 + 0.6 * Math.max(0, nrm.y) || dp > reach(p.x, p.z)) { Shoots.skip(rng); continue; }
           this.place(pool, i++, p.x, p.y, p.z, nrm.x, nrm.y, nrm.z, colors[ci], hh * (src.kind === 'cushion' ? 1.15 : 1), rng, b);
           if ((i & 255) === 0) yield;

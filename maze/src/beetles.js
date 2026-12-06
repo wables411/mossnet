@@ -3,7 +3,7 @@
 // and fly when you come too close. A click on one writes it into the Bug Book (the satchel's own tab), kept in
 // localStorage across mazes and visits.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { kept } from './store.js?v=11e55b64';
+import { kept } from './store.js?v=8a0df241';
 
 // the wiki's rarities and their colours; `w` is how often one turns up
 export const RARITY = {
@@ -155,6 +155,12 @@ export class Beetles {
     this.base = this.geo.attributes.position.array.slice();
     this.mats = {}; this.live = []; this.cool = 3; this.max = o.max || 5;
     this.loader = new THREE.TextureLoader();
+    // one beetle and its shadow that are never seen, there from the start: so that what the card needs to draw a
+    // beetle is made ready with the place (main.js, prewarm), not in the middle of a walk when the first one lands
+    { const wt = new THREE.DataTexture(new Uint8Array(4), 1, 1); wt.colorSpace = THREE.SRGBColorSpace; wt.needsUpdate = true;
+      const body = new THREE.Mesh(this.geo, new THREE.MeshStandardMaterial({ map: wt, alphaTest: 0.3, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.38, metalness: 0, envMapIntensity: 0.7 }));
+      const shade = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ map: wt, color: 0x000000, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }));
+      body.receiveShadow = true; body.visible = shade.visible = false; o.scene.add(body, shade); }
     const total = BEETLES.filter(b => b.pic !== false).reduce((s, b) => s + RARITY[b.rarity].w, 0);
     this.pickSpecies = () => { let r = Math.random() * total; for (const b of BEETLES) { if (b.pic === false) continue; r -= RARITY[b.rarity].w; if (r <= 0) return b; } return BEETLES[0]; };
   }
@@ -353,13 +359,18 @@ export class Beetles {
       list.push(b);
     }
     if (!list.length) return;
-    const d = P.read(uv); if (!d) return;
+    // (the answer comes a frame or two on: it is read against the view the depth was drawn with, kept here)
+    const asked = P.read(uv); if (!asked) return;
+    const ipvp = this.ipvp.clone();
+    Promise.resolve(asked).then(d => { if (d) this.seated(list, uv, pts, d, ipvp); });
+  }
+  seated(list, uv, pts, d, ipvp) {
     for (let i = 0; i < list.length; i++) {
       const b = list[i]; let best = null;
       for (let q = 0; q < 5; q++) {
         const j = i * 5 + q, u = uv[j * 2], v = uv[j * 2 + 1];
         if (u < 0.01 || u > 0.99 || v < 0.01 || v > 0.99 || d[j] >= 0.9999999) continue;
-        _v.set(u * 2 - 1, v * 2 - 1, d[j] * 2 - 1).applyMatrix4(this.ipvp);      // the seen point on that line of sight
+        _v.set(u * 2 - 1, v * 2 - 1, d[j] * 2 - 1).applyMatrix4(ipvp);      // the seen point on that line of sight
         const rise = _v.sub(pts[j]).dot(b.n);
         if (rise > -0.04 && rise < 0.13&& (best === null || rise > best)) best = rise;      // (further out than that is something in front of it: a hand, a fern)
       }

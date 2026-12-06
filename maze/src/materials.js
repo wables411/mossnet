@@ -167,6 +167,16 @@ export const FACE_MARKS = {
 
 export const FACE_GLSL = /* glsl */`
         uniform vec4 uFaceP[2]; uniform vec3 uFaceN[2]; uniform sampler2D uFaceTex; uniform float uFaceShow; uniform vec2 uFaceDeep; uniform vec3 uFaceBare;
+        // (how his map is read: a shader that wants to skip all of this where he is not says which level of it to read, FACE_TEX)
+        #ifndef FACE_TEX
+          #define FACE_TEX(uv) texture2D(uFaceTex, uv)
+        #endif
+        // is this point of the world anywhere near one of the two heads? Nearly all of every wall is not, and none
+        // of what follows need be worked out there
+        bool faceNear(vec3 wp) {
+          for (int fi = 0; fi < 2; fi++) { float fsz = uFaceP[fi].w; if (fsz > 0.0) { vec3 fd = wp - uFaceP[fi].xyz; if (dot(fd, fd) < (fsz * 1.5 + 0.2) * (fsz * 1.5 + 0.2) + uFaceDeep[fi] * uFaceDeep[fi]) return true; } }
+          return false;
+        }
         // his head at this point of the world: rgb as the map has it (hair, skin, line), a how surely it is there
         vec4 faceHead(vec3 wp, out vec3 fN) {
           vec4 head = vec4(0.0); fN = vec3(0.0, 1.0, 0.0);
@@ -179,7 +189,7 @@ export const FACE_GLSL = /* glsl */`
             if (abs(fdep) > fdeep) continue;
             vec2 fq = vec2(dot(fd, normalize(cross(vec3(0.0, 1.0, 0.0), uFaceN[fi]))), fd.y) / fsz;
             if (abs(fq.x) > 1.0 || abs(fq.y) > 1.0) continue;
-            vec3 fm = texture2D(uFaceTex, fq * 0.5 + 0.5).rgb;
+            vec3 fm = FACE_TEX(fq * 0.5 + 0.5).rgb;
             float k = (1.0 - smoothstep(fdeep * 0.55, fdeep, abs(fdep))) * min(1.0, uFaceShow);   // (never smoothstep with its edges the wrong way round: that is undefined)
             if (k * max(fm.r, max(fm.g, fm.b)) > head.a) { head = vec4(fm, k); fN = uFaceN[fi]; }
           }
@@ -308,6 +318,13 @@ export function makeMossMaterial(o) {
         varying vec3 vWPos; varying vec3 vWNormal; varying float vShell; varying float vAO; varying vec3 vAxis;
         varying vec4 vLow; varying vec2 vLow2; varying vec4 vTint; varying vec4 vParam; varying vec2 vMeshUv; varying vec2 vSeam;
         uniform float uSnow, uNight, uDrape, uDapple;
+        // Every photo here is read with its slope across the screen handed to it (mmGx, mmGy: how far the unscaled
+        // projection moves from one pixel to the next), not left for the card to work out. A read the card works out
+        // the slope of cannot be skipped: behind an "if" or in a loop that ends early it is done anyway, every time.
+        // Handed the slope, the card really does leave it out, and most of this shader is things most pixels do not need.
+        vec2 mmGx, mmGy; float mmFaceLod = 0.0;
+        #define TEXG(s, uv, k) textureGrad(s, uv, mmGx * (k), mmGy * (k))
+        #define FACE_TEX(uv) textureLod(uFaceTex, uv, mmFaceLod)
         ${FACE_GLSL}
         uniform sampler2D tBase2Color, tBase2ARH; uniform vec3 uBase2Tint; uniform float uScale2;
         uniform sampler2D tBaseColor, tBaseNormal, tBaseARH, tMossAColor, tMossANormal, tMossAARH, tMossBColor, tMossBARH, tStrand;
@@ -321,7 +338,9 @@ export function makeMossMaterial(o) {
         // (wear: 0 where he is lost; his eyes are the last thing to go)
         vec3 faceWarp(vec3 wp) { return wp + (vec3(vnoise(wp * 2.3), vnoise(wp * 2.3 + 17.0), vnoise(wp * 2.3 + 41.0)) - 0.5) * 0.09; }
         float faceWear(vec3 wp, float ink) { float e = smoothstep(0.2, 0.42, vnoise(wp * 1.7 + 9.0)); return mix(0.55 + 0.45 * e, 0.93 + 0.07 * e, ink); }   // (lost too far and he is not found at all)
+        bool mmFace = false;      // (set once per pixel: is one of his heads near enough to matter here)
         float faceCover(float mask, vec3 wp, vec3 n) {
+          if (!mmFace) return mask;
           vec3 fN; vec4 h = faceHead(faceWarp(wp), fN);
           float w = h.a * smoothstep(0.0, 0.45, dot(n, fN)) * faceWear(wp, h.b);
           if (w <= 0.0) return mask;
@@ -350,9 +369,9 @@ export function makeMossMaterial(o) {
             vec2 fq = vec2(dot(fd, T), fd.y) / fsz;
             if (abs(fq.x) > 0.98 || abs(fq.y) > 0.98) continue;
             vec2 uvf = fq * 0.5 + 0.5; const float e = 2.5 / 512.0;
-            float h0 = (texture2D(uFaceTex, uvf).a - 0.25) / 0.75;
-            float hx = texture2D(uFaceTex, uvf + vec2(e, 0.0)).a - texture2D(uFaceTex, uvf - vec2(e, 0.0)).a;
-            float hy = texture2D(uFaceTex, uvf + vec2(0.0, e)).a - texture2D(uFaceTex, uvf - vec2(0.0, e)).a;
+            float h0 = (FACE_TEX(uvf).a - 0.25) / 0.75;
+            float hx = FACE_TEX(uvf + vec2(e, 0.0)).a - FACE_TEX(uvf - vec2(e, 0.0)).a;
+            float hy = FACE_TEX(uvf + vec2(0.0, e)).a - FACE_TEX(uvf - vec2(0.0, e)).a;
             float k = (1.0 - smoothstep(fdeep * 0.55, fdeep, abs(fdep))) * min(1.0, uFaceShow) * smoothstep(0.0, 0.45, dot(n, uFaceN[fi]));
             if (k > rel.w) { rel = vec4(vec2(hx, hy) / (4.0 * e * fsz * 0.75) * 0.16, h0, k); fT = T; fU = vec3(0.0, 1.0, 0.0); }   // 0.16 m from the deepest hollow to the top of the hair
           }
@@ -360,19 +379,29 @@ export function makeMossMaterial(o) {
         }
         vec3 mmAlbedo; float mmRough; float mmAO; vec3 mmNormalW; float mmPud = 0.0;
 
+        // (bare rock has no moss height to read, solid moss no rock height, and the second moss is only somewhere)
         float heightAt(vec2 uvB, vec2 uvM, float sp, float mask) {
-          float hb = texture2D(tBaseARH, uvB).b;
-          float hm = mix(texture2D(tMossAARH, uvM).b, texture2D(tMossBARH, uvM * 0.83).b, sp);
+          float hb = 0.0, hm = 0.0;
+          if (mask < 0.997) hb = TEXG(tBaseARH, uvB, uScale).b;
+          if (mask > 0.003) { hm = TEXG(tMossAARH, uvM, uMossScale).b; if (sp > 0.003) hm = mix(hm, TEXG(tMossBARH, uvM * 0.83, uMossScale * 0.83).b, sp); }
           return mix(hb, hm * 0.85 + 0.15 + 0.05 * mask, mask);
         }
         // one projection's worth of samples: base and moss colour, tangent-space normal, AO/rough/height
         void samplePlane(vec2 uvB, vec2 uvM, float sp, out vec3 bCol, out vec3 bN, out vec3 bARH, out vec3 mCol, out vec3 mN, out vec3 mARH) {
-          bCol = texture2D(tBaseColor, uvB).rgb;
-          bN = texture2D(tBaseNormal, uvB).rgb * 2.0 - 1.0;
-          bARH = texture2D(tBaseARH, uvB).rgb;
-          mCol = mix(texture2D(tMossAColor, uvM).rgb, texture2D(tMossBColor, uvM * 0.83).rgb, sp);
-          mN = texture2D(tMossANormal, uvM).rgb * 2.0 - 1.0;
-          mARH = mix(texture2D(tMossAARH, uvM).rgb, texture2D(tMossBARH, uvM * 0.83).rgb, sp);
+          bCol = TEXG(tBaseColor, uvB, uScale).rgb;
+          bN = TEXG(tBaseNormal, uvB, uScale).rgb * 2.0 - 1.0;
+          bARH = TEXG(tBaseARH, uvB, uScale).rgb;
+          mCol = TEXG(tMossAColor, uvM, uMossScale).rgb;
+          mN = TEXG(tMossANormal, uvM, uMossScale).rgb * 2.0 - 1.0;
+          mARH = TEXG(tMossAARH, uvM, uMossScale).rgb;
+          if (sp > 0.003) { mCol = mix(mCol, TEXG(tMossBColor, uvM * 0.83, uMossScale * 0.83).rgb, sp); mARH = mix(mARH, TEXG(tMossBARH, uvM * 0.83, uMossScale * 0.83).rgb, sp); }
+        }
+        // the strands of the pile are moss: what a strand shows is the moss photo alone
+        void sampleMoss(vec2 uvM, float sp, out vec3 mCol, out vec3 mN, out vec3 mARH) {
+          mCol = TEXG(tMossAColor, uvM, uMossScale).rgb;
+          mN = TEXG(tMossANormal, uvM, uMossScale).rgb * 2.0 - 1.0;
+          mARH = TEXG(tMossAARH, uvM, uMossScale).rgb;
+          if (sp > 0.003) { mCol = mix(mCol, TEXG(tMossBColor, uvM * 0.83, uMossScale * 0.83).rgb, sp); mARH = mix(mARH, TEXG(tMossBARH, uvM * 0.83, uMossScale * 0.83).rgb, sp); }
         }`)
       .replace('#include <map_fragment>', `
         vec3 gN = normalize(vWNormal);
@@ -380,6 +409,11 @@ export function makeMossMaterial(o) {
         float up = clamp(gN.y, 0.0, 1.0);
         float sp = smoothstep(0.45, 0.75, vLow.y) * 0.7;
         float mScaleT = uMossScale;   // a scale that varied across the surface stretched the photo into streaks
+        // how the world moves from one pixel to the next: every photo's slope is made from this (see TEXG)
+        vec3 dpx = dFdx(vWPos), dpy = dFdy(vWPos);
+        float pxWorld = max(length(dpx), length(dpy));
+        mmFace = uFaceShow > 0.0 && faceNear(vWPos);
+        if (mmFace) mmFaceLod = max(0.0, log2(pxWorld * 256.0 / max(uFaceP[0].w, max(uFaceP[1].w, 0.05))));
 
         vec3 bCol, bN, bARH, mCol, mN, mARH;
         vec3 baseNormalW, mossNormalW;
@@ -397,6 +431,7 @@ export function makeMossMaterial(o) {
           for (int i = 0; i < 3; i++) {
             if (ws[i] < 0.02) continue;
             vec2 uv0; vec3 T, B; axisFrame(ax[i], vWPos, uv0, T, B);
+            { vec3 tq, bq; axisFrame(ax[i], dpx, mmGx, tq, bq); axisFrame(ax[i], dpy, mmGy, tq, bq); }
             vec3 c1, n1, a1, c2, n2, a2;
             samplePlane(uv0 * uScale, uv0 * mScaleT, sp, c1, n1, a1, c2, n2, a2);
             bCol += c1 * ws[i]; bARH += a1 * ws[i]; mCol += c2 * ws[i]; mARH += a2 * ws[i];
@@ -415,8 +450,10 @@ export function makeMossMaterial(o) {
             float capness = smoothstep(0.6, 0.85, abs(dot(gN, vAxis)));
             vec3 t1 = normalize(cross(vAxis, abs(vAxis.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
             vec3 t2 = normalize(cross(vAxis, t1));
+            mmGx = dFdx(vMeshUv); mmGy = dFdy(vMeshUv);
             if (capness > 0.5) {
               uv0 = vec2(dot(vWPos, t1), dot(vWPos, t2)) * mix(0.7, 2.4, uDrape);   // a rotten end is fine fibre, not planks
+              mmGx = vec2(dot(dpx, t1), dot(dpx, t2)) * mix(0.7, 2.4, uDrape); mmGy = vec2(dot(dpy, t1), dot(dpy, t2)) * mix(0.7, 2.4, uDrape);
               T = normalize(t1 - gN * dot(t1, gN)); B = normalize(cross(gN, T));
             } else {
               uv0 = vMeshUv;
@@ -427,6 +464,7 @@ export function makeMossMaterial(o) {
           #else
             // flat faces: one projection per face, parallax into the height maps
             axisFrame(vAxis, vWPos, uv0, T, B);
+            { vec3 tq, bq; axisFrame(vAxis, dpx, mmGx, tq, bq); axisFrame(vAxis, dpy, mmGy, tq, bq); }
             // the face is carved, so its real normal leans: carry that into the frame
             T = normalize(T - gN * dot(T, gN)); B = normalize(B - gN * dot(B, gN));
             // where the face rounds over (a wall's end, its top) the surface turns toward another axis, and the
@@ -439,6 +477,7 @@ export function makeMossMaterial(o) {
             float w2 = wS / max(wA + wS, 1e-4);
             if (w2 < 0.02) w2 = 0.0;
             vec2 uvS; vec3 T2, B2; axisFrame(axis2, vWPos, uvS, T2, B2);
+            vec2 gxS, gyS; { vec3 tq, bq; axisFrame(axis2, dpx, gxS, tq, bq); axisFrame(axis2, dpy, gyS, tq, bq); }
             T2 = normalize(T2 - gN * dot(T2, gN)); B2 = normalize(B2 - gN * dot(B2, gN));
           #endif
           vec3 Vt = vec3(dot(V, T), dot(V, B), max(dot(V, gN), 0.08));
@@ -447,9 +486,10 @@ export function makeMossMaterial(o) {
           float zb = clamp(vSeam.y * 2.0 * (0.75 + 0.5 * vnoise(vWPos * 3.0)), 0.0, 1.0) * 0.5;
           zb = smoothstep(0.0, 1.0, zb * 2.0) * 0.5;
           vec2 uvB2 = uv0 * uScale2;
-          float baseH0 = mix(texture2D(tBaseARH, uvB).b, texture2D(tBase2ARH, uvB2).b, zb);
+          float baseH0 = TEXG(tBaseARH, uvB, uScale).b;
+          if (zb > 0.001) baseH0 = mix(baseH0, TEXG(tBase2ARH, uvB2, uScale2).b, zb);
           #ifdef FACE_AXIS
-            if (w2 > 0.0) baseH0 = mix(baseH0, texture2D(tBaseARH, uvS * uScale).b, w2);
+            if (w2 > 0.0) baseH0 = mix(baseH0, textureGrad(tBaseARH, uvS * uScale, gxS * uScale, gyS * uScale).b, w2);
           #endif
           mask = mossMask(vWPos, vLow.x, baseH0, uCover, gN, uSunDir);
           mask = max(mask, smoothstep(0.2, 0.9, vSeam.x * (0.7 + 0.5 * vnoise(vWPos * 4.0))));   // a join with any other zone is grown over
@@ -465,38 +505,64 @@ export function makeMossMaterial(o) {
             mask *= 1.0 - 0.9 * capness;   // a cut end is bare wood
           #endif
           mask = faceCover(mask, vWPos, gN);
-          #if !defined(FUZZ)
+          #ifdef FUZZ
+          // The pile. A layer of it is thrown away at most pixels (no strand reaches that high there), so that is
+          // decided first, from the least that decides it, and only a strand that is really there is looked up at
+          // all: and then as moss alone, since a strand is moss (where the moss thins to bare rock the rock's colour
+          // still comes through between them).
           {
-            float layerD = 1.0 / float(POM_STEPS);
+            float strand = TEXG(tStrand, uvM * 6.0, mScaleT * 6.0).r;
+            float clump = vnoise(vWPos * 9.0);
+            float facing = smoothstep(0.05, 0.45, abs(dot(gN, V)));
+            float thick = smoothstep(0.45, 0.9, mask) * (0.65 + 0.35 * clump) * (1.0 + 0.35 * up) * (0.5 + 0.5 * vnoise(vWPos * 1.9 + 5.0)) * vParam.z * mix(0.35, 1.0, facing);
+            if (strand * thick < vShell * 0.9 + 0.05) discard;
+            if (vShell > mix(0.3, 1.0, facing)) discard;
+          }
+          sampleMoss(uvM, sp, mCol, mN, mARH);
+          bCol = mCol; bN = mN; bARH = mARH;
+          if (mask < 0.97) bCol = TEXG(tBaseColor, uvB, uScale).rgb;
+          #else
+          {
+            // The relief (parallax): only as many steps as the shift is pixels wide here. Up close it is the full
+            // count; down a corridor, where the whole shift is a pixel or two, it is two or three steps, and where
+            // it is less than a pixel there is nothing to step through at all. The picture is the same; the far
+            // walls stop being paid for as if they were under the nose.
             float graze = smoothstep(0.2, 0.65, Vt.z);
-            vec2 dUV = -Vt.xy / max(Vt.z, 0.5) * uHeight * layerD * graze;
+            vec2 par = -Vt.xy / max(Vt.z, 0.5) * uHeight * graze;
             #ifdef MESH_UV
-              dUV *= 1.0 - capness;
+              par *= 1.0 - capness;
             #endif
             #ifdef FACE_AXIS
-              dUV *= clamp(1.0 - 2.0 * w2, 0.0, 1.0);
+              par *= clamp(1.0 - 2.0 * w2, 0.0, 1.0);
             #endif
-            float cur = 0.0; vec2 off = vec2(0.0);
-            float h = 1.0 - heightAt(uvB, uvM, sp, mask);
-            float prevH = h, prevCur = 0.0;
-            for (int i = 0; i < POM_STEPS; i++) {
-              if (cur >= h) break;
-              prevH = h; prevCur = cur;
-              off += dUV; cur += layerD;
-              h = 1.0 - heightAt(uvB + off, uvM + off * (mScaleT / uScale), sp, mask);
+            float parPx = length(par) / max(max(length(mmGx), length(mmGy)) * uScale, 1e-6);
+            if (parPx > 0.6) {
+              float nSt = clamp(ceil(parPx * 0.7), 3.0, float(POM_STEPS));
+              float layerD = 1.0 / nSt;
+              vec2 dUV = par * layerD;
+              float cur = 0.0; vec2 off = vec2(0.0);
+              float h = 1.0 - heightAt(uvB, uvM, sp, mask);
+              float prevH = h, prevCur = 0.0;
+              for (int i = 0; i < POM_STEPS; i++) {
+                if (cur >= h || float(i) >= nSt) break;
+                prevH = h; prevCur = cur;
+                off += dUV; cur += layerD;
+                h = 1.0 - heightAt(uvB + off, uvM + off * (mScaleT / uScale), sp, mask);
+              }
+              float a = (prevH - prevCur) / max((prevH - prevCur) - (h - cur), 1e-4);
+              off = mix(off - dUV, off, clamp(a, 0.0, 1.0));
+              off *= smoothstep(0.6, 1.5, parPx);      // (it comes in over a pixel's worth, never with a jump)
+              uvB += off; uvM += off * (mScaleT / uScale);
             }
-            float a = (prevH - prevCur) / max((prevH - prevCur) - (h - cur), 1e-4);
-            off = mix(off - dUV, off, clamp(a, 0.0, 1.0));
-            uvB += off; uvM += off * (mScaleT / uScale);
           }
-          #endif
           samplePlane(uvB, uvM, sp, bCol, bN, bARH, mCol, mN, mARH);
           #ifdef FACE_AXIS
             if (zb > 0.001) {
               vec2 uvB2p = uvB2 + (uvB - uv0 * uScale) * (uScale2 / uScale);
-              bCol = mix(bCol * uBaseTint, texture2D(tBase2Color, uvB2p).rgb * uBase2Tint, zb) / max(uBaseTint, vec3(0.05));
-              bARH = mix(bARH, texture2D(tBase2ARH, uvB2p).rgb, zb);
+              bCol = mix(bCol * uBaseTint, TEXG(tBase2Color, uvB2p, uScale2).rgb * uBase2Tint, zb) / max(uBaseTint, vec3(0.05));
+              bARH = mix(bARH, TEXG(tBase2ARH, uvB2p, uScale2).rgb, zb);
             }
+          #endif
           #endif
           #ifdef MESH_UV
             baseNormalW = normalize(T * bN.x * 2.2 + B * bN.y * 2.2 + gN * bN.z);
@@ -521,9 +587,10 @@ export function makeMossMaterial(o) {
             baseNormalW = normalize(T * bN.x * 1.3 + B * bN.y * 1.3 + gN * bN.z);
           #endif
           mossNormalW = normalize(T * mN.x * 1.8 + B * mN.y * 1.8 + gN * mN.z);
-          #ifdef FACE_AXIS
+          #if defined(FACE_AXIS) && !defined(FUZZ)
             if (w2 > 0.0) {
               vec3 c1, n1, a1, c2, n2, a2;
+              mmGx = gxS; mmGy = gyS;
               samplePlane(uvS * uScale, uvS * mScaleT, sp, c1, n1, a1, c2, n2, a2);
               bCol = mix(bCol, c1, w2); bARH = mix(bARH, a1, w2); mCol = mix(mCol, c2, w2); mARH = mix(mARH, a2, w2);
               baseNormalW = normalize(mix(baseNormalW, normalize(T2 * n1.x * 1.3 + B2 * n1.y * 1.3 + gN * n1.z), w2));
@@ -533,7 +600,7 @@ export function makeMossMaterial(o) {
           #endif
         #endif
 
-        #ifdef FUZZ
+        #if defined(FUZZ) && defined(TRIPLANAR)
           // shells: keep only strands that reach this height, only where moss is thick; decide before any more work
           float strand = texture2D(tStrand, uvM * 6.0).r;
           float clump = vnoise(vWPos * 9.0);
@@ -569,7 +636,7 @@ export function makeMossMaterial(o) {
         mCol *= 1.0 - 0.25 * edge;
 
         mmAlbedo = mix(bCol, mCol, mask);
-        {
+        if (mmFace) {
           // a hidden Radbro has depth, it is not a sticker: the hollows of his eyes, brows and mouth are dark because
           // they are deep, the face is clean bare stone (or pale wood), and his fringe throws its shade down on it
           vec3 fN; vec4 fh = faceHead(faceWarp(vWPos), fN);
@@ -583,7 +650,7 @@ export function makeMossMaterial(o) {
           }
         }
         mmNormalW = normalize(mix(baseNormalW, mossNormalW, mask));
-        {
+        if (mmFace) {
           // the relief itself: the surface leans as the head's own form does, so sun and torch model it, and what
           // lies low is shaded by what stands over it
           vec3 fT, fU; vec4 rel = faceRelief(faceWarp(vWPos), gN, fT, fU);

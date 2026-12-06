@@ -9,7 +9,7 @@
 
 // The close layer over all this (sound placed in space round the head, the hands, touch, stillness, the one
 // scale of each place) is asmr.js, which adds its methods to the class below.
-import { installAsmr } from './asmr.js?v=11e55b64';
+import { installAsmr } from './asmr.js?v=8a0df241';
 
 // field recordings (CC0 / public domain, see README): beds that loop, and calls
 const CLIPS = {
@@ -34,6 +34,36 @@ function evenGain(b) {
   for (let i = 0; i + w <= d.length || i === 0; i += hop) { let e = 0; const end = Math.min(d.length, i + w); for (let j = i; j < end; j++) e += d[j] * d[j]; best = Math.max(best, e / w); }
   const rms = Math.sqrt(best);
   return rms > 1e-4 ? Math.max(0.3, Math.min(3, 0.07 / rms)) : 1;
+}
+
+// --- the last thing before the speakers. Three parts, in this order:
+//   1. a fixed gain (what the old pair of compressors added to everything quiet: the levels through this file were
+//      set by ear with that in place, and are kept);
+//   2. one limiter that only wakes for a real pile-up (an owl on a splash on the stream). The pair it replaces sat
+//      on the sound all the time: their knee began so low that every footstep pulled the whole forest down for a
+//      quarter of a second and let it up again, twice a second, as far as the walk went;
+//   3. a soft ceiling: a curve that is a straight line up to three quarters of full scale and bends over to just
+//      under full above it. Whatever arrives, however stacked, nothing leaves louder than the speakers can carry,
+//      and nothing is ever cut off square (which is the crackle).
+// A compressor adds a gain of its own to make up for what it takes off; how much is not something the browser
+// says, so it is measured once, on a compressor like ours with nothing loud going through it, and taken back out.
+const LIMITER = { threshold: -6, knee: 6, ratio: 12, attack: 0.002, release: 0.1 };
+const TRIM = 1.81, CEIL_IN = 4;      // (CEIL_IN: the ceiling's curve covers this many times full scale coming in)
+let makeUp = 0;
+(async () => {
+  try {
+    const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OC) return;
+    const oc = new OC(1, 24000, 48000), o = oc.createOscillator(), g = oc.createGain(), c = oc.createDynamicsCompressor();
+    o.frequency.value = 440; g.gain.value = 0.01; Object.entries(LIMITER).forEach(([k, v]) => { c[k].value = v; });
+    o.connect(g).connect(c).connect(oc.destination); o.start();
+    const d = (await oc.startRendering()).getChannelData(0); let pk = 0; for (let i = 12000; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i]));
+    if (pk > 0.002 && pk < 0.2) makeUp = pk / 0.01;
+  } catch { /* no offline context: the guess below stands */ }
+})();
+function softCeiling() {
+  const n = 8193, c = new Float32Array(n), K = 0.75, R = 0.22;
+  for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * CEIL_IN, a = Math.abs(x); c[i] = a <= K ? x : Math.sign(x) * (K + R * Math.tanh((a - K) / R)); }
+  return c;
 }
 
 export class Ambience {
@@ -99,28 +129,38 @@ export class Ambience {
     const g = this.ctx.createGain(); g.gain.value = 0;
     src.connect(g).connect(dest); src.start(0, Math.random() * buf.duration);
     this.beds[name] = g;
+    // (the rain's level is only set when a place is entered, and the first place is entered before this has come:
+    // the recorded rain was silent all through the first maze and there in the second)
+    if (name === 'rain' && this.profile) g.gain.setTargetAtTime(0.5 * this.profile.rain, this.ctx.currentTime, 2);
   }
 
   start() {
     if (this.started) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    const ctx = this.ctx = new AC();
+    // (a little more buffer than the least the machine offers: the least is the first thing to run dry, as a crackle,
+    // when the same machine is drawing the forest; forty-odd milliseconds is still far inside what a footstep needs)
+    const LAT = +new URLSearchParams(location.search).get('lat') || 0.09;
+    let ctx; try { ctx = new AC({ latencyHint: LAT }); } catch { ctx = new AC(); }
+    this.ctx = ctx;
     this.started = true;
     const master = this.master = ctx.createGain();
     master.gain.value = this.muted ? 0 : 0.7;
     const mf = this.masterFilter = ctx.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 20000;
-    // a gentle limiter: a soft knee well below full scale, a fast grab and a slow let-go, so a splash on top of
-    // an owl on top of the stream rounds off instead of clipping
-    const lim = this.limiter = ctx.createDynamicsCompressor();
-    lim.threshold.value = -12; lim.knee.value = 14; lim.ratio.value = 7; lim.attack.value = 0.004; lim.release.value = 0.28;
-    // and after it a hard ceiling: whatever stacks up, nothing leaves louder than this (comfort on headphones)
-    const ceil = this.ceiling = ctx.createDynamicsCompressor();
-    ceil.threshold.value = -4; ceil.knee.value = 0; ceil.ratio.value = 20; ceil.attack.value = 0.001; ceil.release.value = 0.12;
-    master.connect(mf).connect(lim).connect(ceil).connect(ctx.destination);
+    // the way out to the speakers (see LIMITER, above): gain, limiter, soft ceiling
+    const trim = this.limiter = ctx.createGain(); trim.gain.value = TRIM;      // (this.limiter: where anything that skips the master comes in)
+    const comp = this.comp = ctx.createDynamicsCompressor(); Object.entries(LIMITER).forEach(([k, v]) => { comp[k].value = v; });
+    const unmake = ctx.createGain(); unmake.gain.value = 1 / (makeUp || 1.35) / CEIL_IN;
+    const ceil = this.ceiling = ctx.createWaveShaper(); ceil.curve = softCeiling(); ceil.oversample = '2x';
+    const out = this.out = ctx.createGain(); out.gain.value = 1;
+    master.connect(mf).connect(trim).connect(comp).connect(unmake).connect(ceil).connect(out).connect(ctx.destination);
     this.loadFoley();
 
     // two reverbs: a short one for the open woods, a long one for stone rooms
+    // (tried and taken back, 2026-12-05: a cheaper room made of a short burst and delay loops. Measured against
+    // these it rang: narrow peaks 17 to 24 dB over its own tail where these have 8, and a step in the dying-away.
+    // These are the sound of the place. They are only too dear for the sound thread when every core of the machine
+    // is taken by something else.)
     const makeIR = (sec, tail) => {
       const len = Math.floor(ctx.sampleRate * sec);
       const ir = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -142,15 +182,18 @@ export class Ambience {
     this.verb = this.verbIn;
 
     // noise buffer (shared)
-    const nlen = ctx.sampleRate * 12;
+    // (it goes round: the end runs on into the beginning with no step. Made half a second longer than it is kept,
+    // and that half second is faded in under the start. A step there is a soft thump in the wind every twelve seconds.)
+    const nlen = Math.floor(ctx.sampleRate * 12), nx = Math.floor(ctx.sampleRate * 0.5);
     const nb = this.noise = ctx.createBuffer(1, nlen, ctx.sampleRate);
-    const nd = nb.getChannelData(0);
+    const nd = nb.getChannelData(0), nraw = new Float32Array(nlen + nx);
     let b0 = 0, b1 = 0, b2 = 0;
-    for (let i = 0; i < nlen; i++) {
+    for (let i = 0; i < nlen + nx; i++) {
       const w = Math.random() * 2 - 1;
       b0 = 0.99765 * b0 + w * 0.0990460; b1 = 0.96300 * b1 + w * 0.2965164; b2 = 0.57000 * b2 + w * 1.0526913;
-      nd[i] = (b0 + b1 + b2 + w * 0.1848) * 0.08;
+      nraw[i] = (b0 + b1 + b2 + w * 0.1848) * 0.08;
     }
+    for (let i = 0; i < nlen; i++) { if (i < nx) { const t = i / nx; nd[i] = nraw[i] * Math.sqrt(t) + nraw[nlen + i] * Math.sqrt(1 - t); } else nd[i] = nraw[i]; }
     const loopNoise = (rate = 1) => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; s.playbackRate.value = rate; s.start(); return s; };
 
     // wind bed
@@ -188,6 +231,7 @@ export class Ambience {
     const sside = this.streamSide = ctx.createStereoPanner(); streamBus.connect(sside); sside.connect(master); sside.connect(this.verbIn);
     this.bed('stream', CLIPS.stream, streamBus); this.bed('trickle', CLIPS.trickle, streamBus); this.bed('rain', CLIPS.rain, master);
     this.asmrStart();
+    this.voices();
     if (this.profile) this.applyProfile();
   }
 
@@ -280,22 +324,50 @@ export class Ambience {
     // distant: lowpassed, panned, more reverb
     const ctx = this.ctx;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2800 + Math.random() * 1500;
-    const p = this.spot(-this.lyaw + (pan ?? (Math.random() * 1.6 - 0.8)) * 1.4, 9 + Math.random() * 8, 0.05, { flat: true });
+    const p = this.spot(-this.lyaw + (pan ?? (Math.random() * 1.6 - 0.8)) * 1.4, 9 + Math.random() * 8, 0.05, { flat: true, life: 12 });
     lp.connect(p);
     return lp;
   }
 
+  // The small sounds that come many to a second (a raindrop on a leaf, a drop into the stream, a bubble). Each used
+  // to be built new, four or five parts wired up and thrown away: in heavy rain by the water that was some two
+  // hundred and fifty parts made every second, and the sound running dry while they were. Now a few voices stand
+  // ready from the start, and a drop only tells a free one what to play: its pitch, its place, how loud, how long.
+  voices() {
+    const ctx = this.ctx;
+    this.dropV = []; this.blipV = [];
+    for (let i = 0; i < 5; i++) {
+      const s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass';
+      const g = ctx.createGain(); g.gain.value = 0;
+      const p = ctx.createStereoPanner();
+      s.connect(f).connect(g).connect(p).connect(this.master); s.start(0, Math.random() * 3);
+      this.dropV.push({ s, f, g, p, until: 0 });
+    }
+    for (let i = 0; i < 5; i++) {
+      const o = ctx.createOscillator(); o.type = 'sine';
+      const g = ctx.createGain(); g.gain.value = 0;
+      const p = ctx.createStereoPanner(), v = ctx.createGain(); v.gain.value = 0;
+      o.connect(g).connect(p); p.connect(this.master); p.connect(v).connect(this.verbIn); o.start();
+      this.blipV.push({ o, g, p, v, until: 0 });
+    }
+  }
+  // one short sine note on a free voice (none free: it is not missed among so many)
+  blip(f0, f1, slide, peak, attack, dur, pan, verb = 0) {
+    if (!this.blipV) return;
+    const now = this.ctx.currentTime; let v = null;
+    for (const c of this.blipV) if (c.until <= now) { v = c; break; }
+    if (!v) return;
+    v.until = now + dur + 0.03;
+    const fr = v.o.frequency, g = v.g.gain;
+    fr.cancelScheduledValues(now); fr.setValueAtTime(f0, now); fr.exponentialRampToValueAtTime(f1, now + slide);
+    g.cancelScheduledValues(now); g.setValueAtTime(0, now); g.linearRampToValueAtTime(peak, now + attack); g.exponentialRampToValueAtTime(0.0004, now + dur); g.setValueAtTime(0, now + dur + 0.004);
+    v.p.pan.value = Math.max(-1, Math.min(1, pan)); v.v.gain.value = verb;
+  }
+
   bubble(level) {
-    const ctx = this.ctx, now = ctx.currentTime;
     const f = 220 + Math.pow(Math.random(), 2) * 1400;
-    const o = ctx.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(f, now); o.frequency.exponentialRampToValueAtTime(f * (1.25 + Math.random() * 0.4), now + 0.04 + Math.random() * 0.05);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, now);
-    g.gain.linearRampToValueAtTime((0.012 + Math.random() * 0.03) * Math.min(1, level * 1.5), now + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0004, now + 0.07 + Math.random() * 0.12);
-    const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.2 - 0.6;
-    o.connect(g).connect(p); p.connect(this.master); if (Math.random() < 0.3) p.connect(this.verbIn);
-    o.start(now); o.stop(now + 0.25);
+    this.blip(f, f * (1.25 + Math.random() * 0.4), 0.04 + Math.random() * 0.05, (0.012 + Math.random() * 0.03) * Math.min(1, level * 1.5), 0.006, 0.07 + Math.random() * 0.12, Math.random() * 1.2 - 0.6, Math.random() < 0.3 ? 1 : 0);
   }
   gurgle(level) {
     const ctx = this.ctx, now = ctx.currentTime;
@@ -308,24 +380,29 @@ export class Ambience {
   }
 
   plip(dist = 1) {
-    const now = this.ctx.currentTime, f = 1300 + Math.random() * 1700;
-    const d = this.spot((this.streamAz || 0) + (Math.random() - 0.5) * 1.3, Math.max(0.6, dist + Math.random() * 1.6), -0.5, { verb: 0.4 });
-    this.tone('sine', f, f * 1.6, now, 0.03 + Math.random() * 0.035, 0.016 + Math.random() * 0.02, d);
+    // (sixteen a second in heavy rain: placed left and right of where the stream is, quieter and more of the room with distance)
+    const f = 1300 + Math.random() * 1700, d = Math.max(0.6, dist + Math.random() * 1.6), far = Math.max(0, Math.min(1, (d - 1) / 12));
+    const rel = (this.streamAz || 0) + (Math.random() - 0.5) * 1.3 + this.lyaw, dur = 0.03 + Math.random() * 0.035;
+    this.blip(f, f * 1.6, dur, (0.016 + Math.random() * 0.02) / (1 + far * 1.4), Math.min(0.01, dur * 0.2), dur, Math.sin(rel) * Math.cos(0.5), 0.4 * (0.5 + 0.8 * far));
   }
   raindrop() {
-    const ctx = this.ctx, now = ctx.currentTime;
-    const s = ctx.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = 1.5 + Math.random() * 1.5;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800 + Math.random() * 4000; f.Q.value = 3 + Math.random() * 4;
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.03 + Math.random() * 0.05, now + 0.003); g.gain.exponentialRampToValueAtTime(0.0005, now + 0.02 + Math.random() * 0.04);
-    const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.8 - 0.9;
-    s.connect(f).connect(g).connect(p).connect(this.master); s.start(now, Math.random() * 3); s.stop(now + 0.1);
+    if (!this.dropV) return;
+    const now = this.ctx.currentTime; let v = null;
+    for (const c of this.dropV) if (c.until <= now) { v = c; break; }
+    if (!v) return;
+    const dur = 0.02 + Math.random() * 0.04, g = v.g.gain;
+    v.until = now + dur + 0.03;
+    v.s.playbackRate.value = 1.5 + Math.random() * 1.5;
+    v.f.frequency.value = 1800 + Math.random() * 4000; v.f.Q.value = 3 + Math.random() * 4;
+    v.p.pan.value = Math.random() * 1.8 - 0.9;
+    g.cancelScheduledValues(now); g.setValueAtTime(0, now); g.linearRampToValueAtTime(0.03 + Math.random() * 0.05, now + 0.003); g.exponentialRampToValueAtTime(0.0005, now + dur); g.setValueAtTime(0, now + dur + 0.004);
   }
 
   drip(echo = true) {
     const ctx = this.ctx, now = ctx.currentTime;
     const f = this.tune(1400 + Math.random() * 2200);
     const az = Math.random() * Math.PI * 2, far = 1.5 + Math.random() * 5;
-    const p = this.spot(az, far, 0.2 + Math.random() * 0.7);
+    const p = this.spot(az, far, 0.2 + Math.random() * 0.7, { life: 1.2 });
     if (this.dripVerbSend) p.out.connect(this.dripVerbSend);
     const g = 0.05 + Math.random() * 0.05;
     this.tone('sine', f * 1.4, f, now, 0.14 + Math.random() * 0.1, g, p);
@@ -341,7 +418,7 @@ export class Ambience {
       const n = 1 + (Math.random() < 0.4 ? 1 : 0);
       for (let i = 1; i <= n; i++) {
         const t0 = now + i * (0.22 + Math.random() * 0.2);
-        const pe = this.spot(az + Math.PI, far + 6 * i, 0.1, { verb: 0 }); pe.out.connect(this.verbLong);   // off the far wall: from behind where it fell
+        const pe = this.spot(az + Math.PI, far + 6 * i, 0.1, { verb: 0, life: 1.6 }); pe.out.connect(this.verbLong);   // off the far wall: from behind where it fell
         this.tone('sine', f * 1.3, f * 0.98, t0, 0.12, g * 0.22 / i, pe);
       }
     }
@@ -365,7 +442,7 @@ export class Ambience {
     const dist = 0.3 + Math.random() * 0.7;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000 - 4200 * dist;
     const g = ctx.createGain(); g.gain.value = 0.35 * (1 - dist * 0.7);
-    const p = this.spot(Math.random() * Math.PI * 2, 4 + dist * 14, 0.1 + Math.random() * 0.5, { flat: true });   // anywhere round, a little up: it is in the trees
+    const p = this.spot(Math.random() * Math.PI * 2, 4 + dist * 14, 0.1 + Math.random() * 0.5, { flat: true, life: buf.duration + 3 });   // anywhere round, a little up: it is in the trees
     src.connect(lp).connect(g).connect(p);
     src.start(now);
   }
@@ -523,7 +600,7 @@ export class Ambience {
     const r = Math.random;
     const lvl = (0.92 + r() * 0.16) * (1 + 0.25 * Math.min(1, brisk));   // a step a little louder or softer than the last; firmer at a hurry
     this.foot = -this.foot;
-    const under = this.asmr ? this.by(this.foot * 22, -64, 1.5, { near: false, verb: 0.25 }) : this.master;
+    const under = this.asmr ? this.by(this.foot * 22, -64, 1.5, { near: false, verb: 0.25, life: 0.8 }) : this.master;
     const burst = (rate, type, f0, f1, q, t0, dur, gain, dest = under) => {
       const s = ctx.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
       const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(f0, t0); if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t0 + dur); f.Q.value = q;

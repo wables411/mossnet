@@ -9,6 +9,11 @@ export class Post {
     this.renderer = renderer; this.q = quality;
     const size = renderer.getSize(new THREE.Vector2());
     const pr = renderer.getPixelRatio();
+    // The world is drawn into a picture of its own size (scale: a fraction of the screen's, each way) and the lens
+    // pass below enlarges it onto the screen. So the cost of the world is set by a number that can be changed in a
+    // moment, without the screen itself ever being resized (which stops the picture for a beat each time), and a
+    // very large window does not have to draw four times the pixels the lens then blurs and grains anyway.
+    this.scale = 1; this.w = size.x; this.h = size.y;
     this.rt = new THREE.WebGLRenderTarget(size.x * pr, size.y * pr, {
       type: THREE.HalfFloatType, samples: quality.high ? 4 : 0, depthBuffer: true,
     });
@@ -21,7 +26,7 @@ export class Post {
         tDepth: { value: this.rt.depthTexture },
         uNear: { value: 0.05 }, uFar: { value: 200 },
         uFocus: { value: 2.5 }, uAperture: { value: 0.0022 }, uMaxBlur: { value: quality.high ? 0.009 : 0.005 },
-        uRes: { value: new THREE.Vector2(size.x * pr, size.y * pr) },
+        uRes: { value: new THREE.Vector2(size.x * pr, size.y * pr) }, uOut: { value: new THREE.Vector2(size.x * pr, size.y * pr) },
         uTime: { value: 0 }, uFlash: { value: 0 }, uImpact: { value: 0 }, uBlur: { value: 0 },
         // tilt-shift: the lens's plane of focus is tipped, so a band across the middle of the frame is sharp and the
         // picture goes soft toward its top and bottom edges, whatever is there
@@ -38,7 +43,7 @@ export class Post {
         varying vec2 vUv;
         uniform sampler2D tDiffuse, tDepth;
         uniform float uNear, uFar, uFocus, uAperture, uMaxBlur, uTime, uFlash, uImpact, uBlur, uGrain, uVignette, uExposure, uNight, uTilt;
-        uniform vec2 uRes;
+        uniform vec2 uRes, uOut;
         uniform float uTrip, uTripT, uTrail; uniform sampler2D tPrev;
         uniform float uTorch, uTorchCos, uFogDensity; uniform vec3 uTorchDir, uTorchPos; uniform vec2 uTan;
         #define TAPS ${quality.high ? 16 : 8}
@@ -168,7 +173,7 @@ export class Post {
           }
           // vignette and grain after the curve
           col *= 1.0 - uVignette * smoothstep(0.15, 0.85, r2 * 2.2);
-          float g = hash(uv * uRes + fract(uTime) * 1000.0) - 0.5;
+          float g = hash(vUv * uOut + fract(uTime) * 1000.0) - 0.5;      // (the grain is the screen's own, a pixel of it to a pixel of the screen)
           col += g * uGrain * (1.1 - lum);
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
@@ -201,9 +206,19 @@ export class Post {
     u.uVignette.value = 0.32 + 0.1 * night + 0.03 * dusk;
   }
 
+  // how big the world's own picture is, as a fraction of the screen's each way
+  setScale(s) {
+    s = Math.max(0.25, Math.min(1, s));
+    if (Math.abs(s - this.scale) < 0.004) return;
+    this.scale = s; this.setSize(this.w, this.h);
+  }
   setSize(w, h) {
+    this.w = w; this.h = h;
     const pr = this.renderer.getPixelRatio();
-    this.rt.setSize(w * pr, h * pr);
+    const W = Math.max(16, Math.round(w * pr * this.scale)), H = Math.max(16, Math.round(h * pr * this.scale));
+    this.mat.uniforms.uOut.value.set(w * pr, h * pr);
+    if (W === this.rt.width && H === this.rt.height) return;
+    this.rt.setSize(W, H);
     // The depth picture is resized with the target, HERE, and marked as not yet drawn. Three resizes it only when the
     // target is next drawn into; anything that reads it before then (the beetles do, to find the moss they stand on)
     // made the card allocate it at the OLD size, and it then stayed that size for good: a target whose parts differ in
@@ -212,7 +227,7 @@ export class Post {
     d.image.width = this.rt.width; d.image.height = this.rt.height; d.dispose();
     this.stale = true;
     if (this.fbA) { this.fbA.dispose(); this.fbB.dispose(); this.fbA = this.fbB = null; }
-    this.mat.uniforms.uRes.value.set(w * pr, h * pr);
+    this.mat.uniforms.uRes.value.set(W, H);
   }
 
   // the hand torch's beam, for the glow in the air: strength 0..1, its direction in view space, the cone's cosine

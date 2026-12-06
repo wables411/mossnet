@@ -1,38 +1,38 @@
 // RadMoss: Lost in The Moss (the 3D moss maze): boot, the level flow, the landing page and the HUD.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=11e55b64';
-import { Player, EYE } from './player.js?v=11e55b64';
-import { Canopy, Body } from './shadow.js?v=11e55b64';
-import { World } from './world.js?v=11e55b64';
-import { makeSky } from './sky.js?v=11e55b64';
-import { Post } from './post.js?v=11e55b64';
-import { Particles } from './particles.js?v=11e55b64';
-import { Ambience } from './audio.js?v=11e55b64';
-import { records, fmtTime } from './score.js?v=11e55b64';
-import { scentOf } from './scent.js?v=11e55b64';
-import { Textures, makeStrandTexture } from './materials.js?v=11e55b64';
-import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=11e55b64';
-import { wind } from './wind.js?v=11e55b64';
-import { Shoots } from './shoots.js?v=11e55b64';
-import { Governor } from './governor.js?v=11e55b64';
-import { Models } from './models.js?v=11e55b64';
-import { updateWhimsy } from './whimsy.js?v=11e55b64';
-import { Book, drawBookIcon } from './book.js?v=11e55b64';
-import { Finds, FINDS, FIND_ORDER } from './finds.js?v=11e55b64';
-import { Satchel } from './satchel.js?v=11e55b64';
-import { Flashlight, TORCH_ANGLE } from './torch.js?v=11e55b64';
-import { Hands, POSES, HOLD, LIGHT, MOTION, handFoley } from './hands.js?v=11e55b64';
-import { Handheld, remiliaToken } from './handheld.js?v=11e55b64';
+import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=8a0df241';
+import { Player, EYE } from './player.js?v=8a0df241';
+import { Canopy, Body } from './shadow.js?v=8a0df241';
+import { World } from './world.js?v=8a0df241';
+import { makeSky } from './sky.js?v=8a0df241';
+import { Post } from './post.js?v=8a0df241';
+import { Particles } from './particles.js?v=8a0df241';
+import { Ambience } from './audio.js?v=8a0df241';
+import { records, fmtTime } from './score.js?v=8a0df241';
+import { scentOf } from './scent.js?v=8a0df241';
+import { Textures, makeStrandTexture } from './materials.js?v=8a0df241';
+import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=8a0df241';
+import { wind } from './wind.js?v=8a0df241';
+import { Shoots } from './shoots.js?v=8a0df241';
+import { Governor } from './governor.js?v=8a0df241';
+import { Models } from './models.js?v=8a0df241';
+import { updateWhimsy } from './whimsy.js?v=8a0df241';
+import { Book, drawBookIcon } from './book.js?v=8a0df241';
+import { Finds, FINDS, FIND_ORDER } from './finds.js?v=8a0df241';
+import { Satchel } from './satchel.js?v=8a0df241';
+import { Flashlight, TORCH_ANGLE } from './torch.js?v=8a0df241';
+import { Hands, POSES, HOLD, LIGHT, MOTION, handFoley } from './hands.js?v=8a0df241';
+import { Handheld, remiliaToken } from './handheld.js?v=8a0df241';
 import { mountReport } from '../report.js?v=4934f950';
-import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=11e55b64';
-import { Cloud } from './cloud.js?v=11e55b64';
-import { gated, guest, kept, rnSession } from './store.js?v=11e55b64';
-import { Specs } from './specs.js?v=11e55b64';
-import { PERKS, readPerks } from './perks.js?v=11e55b64';
-import { Trip } from './trip.js?v=11e55b64';
-import { GLOVES, gloveOf, glovesHeld, GLOVE_HOLDS } from './gloves.js?v=11e55b64';
-import { Intro } from './intro.js?v=11e55b64';
-import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=11e55b64';
+import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=8a0df241';
+import { Cloud } from './cloud.js?v=8a0df241';
+import { gated, guest, kept, rnSession } from './store.js?v=8a0df241';
+import { Specs } from './specs.js?v=8a0df241';
+import { PERKS, readPerks } from './perks.js?v=8a0df241';
+import { Trip } from './trip.js?v=8a0df241';
+import { GLOVES, gloveOf, glovesHeld, GLOVE_HOLDS } from './gloves.js?v=8a0df241';
+import { Intro } from './intro.js?v=8a0df241';
+import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=8a0df241';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -109,9 +109,13 @@ const world = new World(scene, textures, strand, quality, FOG, SUN);
 // the governor: measured frame time decides how much detail this device gets
 let shadowEvery = 1, shadowFrame = 0;
 const probePixel = new Uint8Array(4);
+// How big the world is drawn (post.js setScale). At the top level it is the screen's own size up to a count of
+// pixels that a lens-blurred, grained picture gains nothing beyond (a 1440p window is drawn at about 1060 lines, a
+// 4K one at the same); below the top it comes down in steps. The screen itself is never resized by this.
+const PIXELS = quality.high ? 2.0e6 : 1.1e6;
+const renderScale = q => Math.min(1, Math.sqrt(PIXELS / Math.max(1, innerWidth * innerHeight * basePixelRatio * basePixelRatio))) * (0.55 + 0.45 * q);
 const governor = new Governor(q => {
-  const pr = basePixelRatio * (0.55 + 0.45 * q);
-  if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); }
+  post.setScale(renderScale(q));
   shoots.setQuality(q);
   world.setFuzzQuality(q);
   shadowEvery = q > 0.6 ? 1 : q > 0.3 ? 2 : 4;
@@ -635,15 +639,22 @@ const bugProbe = (() => {
   const px = new Uint8Array(N * 4), out = new Float32Array(N);
   return {
     N,
+    // Asked now, answered a frame or two later (a promise of the depths, or null if it cannot be asked just now).
+    // Waiting here for the answer stopped the game until the card had finished everything it had been handed: a
+    // stutter five times a second for as long as any beetle was out.
     read(uv) {
-      if (post.stale) return null;      // resized and not drawn since: there is no depth to read yet (and reading it now is what blacked the picture out)
+      if (post.stale || this.busy) return null;      // resized and not drawn since: there is no depth to read yet (and reading it now is what blacked the picture out)
       const n = Math.min(N, uv.length >> 1);
       for (let i = 0; i < N; i++) uvs[i].set(i < n ? uv[i * 2] : -1, i < n ? uv[i * 2 + 1] : -1);
       mat.uniforms.tDepth.value = post.rt.depthTexture;
       const was = renderer.getRenderTarget();
-      renderer.setRenderTarget(rtp); renderer.render(sc, cm); renderer.readRenderTargetPixels(rtp, 0, 0, N, 1, px); renderer.setRenderTarget(was);
-      for (let i = 0; i < n; i++) out[i] = px[i * 4] / 255 + px[i * 4 + 1] / 65025 + px[i * 4 + 2] / 16581375 + px[i * 4 + 3] / 4228250625;
-      return out;
+      renderer.setRenderTarget(rtp); renderer.render(sc, cm); renderer.setRenderTarget(was);
+      this.busy = true;
+      return renderer.readRenderTargetPixelsAsync(rtp, 0, 0, N, 1, px).then(() => {
+        this.busy = false;
+        for (let i = 0; i < n; i++) out[i] = px[i * 4] / 255 + px[i * 4 + 1] / 65025 + px[i * 4 + 2] / 16581375 + px[i * 4 + 3] / 4228250625;
+        return out;
+      }, () => { this.busy = false; return null; });
     },
   };
 })();
@@ -802,6 +813,8 @@ async function newLevel(level, o = {}) {
   const wantShroom = !G && level >= 2;      // a magic mushroom grows somewhere in every maze after the first      // the SmertGlasses wait in the tunnels
   const [scans, pedestal] = await Promise.all([models.loadAll(modelsFor(loc)), wantBook || wantTorch || wantCigs || wantSpecs || wantRazor ? models.load('tree_stump_01') : null, textures.ensure(neededTextures(loc))]);
   world.build(state.maze, state.diff, rng, loc, weather, scans, { wantBook, wantTorch, wantCigs, wantSpecs, wantRazor, wantShroom, cigPack: hands.pack, cigLighter: hands.lighterWorld, razor: hands.razorWorld, pedestal });
+  // the pile of the moss is drawn after everything solid, so a layer of it that is behind a nearer wall costs nothing
+  world.group.traverse(o => { const m = o.material; if (m && m.customProgramCacheKey && String(m.customProgramCacheKey()).startsWith('moss-fuzz')) o.renderOrder = 1; });
   particles.setFlow(G ? null : scentOf(state.maze, state.diff.cell));      // the spores drift toward the way out
   beetles.clear(); world._bugOthers = null;      // (again: nothing from the old place's walls)
   // the leaves overhead cast the flecks now, so the materials stop painting them; under cloud the shadows go soft
@@ -849,12 +862,30 @@ async function newLevel(level, o = {}) {
   $('#hud-weather').textContent = wx;
   state.speciesIdx = 0; state.speciesT = 0;
   $('#hud-moss').textContent = '';
+  await prewarm();
+}
+// Everything in the place is made ready to draw now, while it is still loading. Left alone, each kind of surface is
+// only made ready the first time it comes into view, and making one ready (the card compiling its shader) stops the
+// game for anything from a third of a second to several: a walk through a new place froze at every new thing seen,
+// worst at night. (Into the picture the game really draws to, since what is compiled depends on where it is drawn.)
+async function prewarm() {
+  const was = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(post.rt);
+    const jobs = [renderer.compileAsync(scene, camera)];
+    if (hands.scene && hands.cam) jobs.push(renderer.compileAsync(hands.scene, hands.cam));
+    renderer.setRenderTarget(was);      // (both are begun, in the right place; the waiting is for the card to finish them)
+    await Promise.all(jobs);
+  } catch (err) { console.warn('prewarm', err); renderer.setRenderTarget(was); }
 }
 
 function setMode(m) {
   const was = state.mode;
   state.mode = m;
   document.body.dataset.mode = m;
+  // (again at the start screen and as the walk begins: the hands and a few things of the place only finish being
+  // put together after the place has loaded. When nothing is new this is a glance over a hundred objects.)
+  if (m === 'landing' || (m === 'playing' && was !== 'playing') || m === 'waking') prewarm();
   player.enabled = m === 'playing';
   if (m === 'paused') {
     if (was === 'playing') saveWalk(true);      // a pause is a good moment to keep where he is
@@ -871,8 +902,11 @@ function setMode(m) {
 
 // --- landing / pause UI
 (async () => {
-  let n = 0;
-  textures.onProgress = () => { $('#load').textContent = `loading the first place ${++n}`; };
+  // (a bare count read as a stray number: say what it is a count of, and out of how many)
+  textures.onProgress = () => {
+    const all = [...textures.sets.values()], got = all.filter(e => e.ready).length;
+    $('#load').textContent = `loading the first place · ${got} of ${all.length}`;
+  };
   $('#load').textContent = 'loading the first place';
   // (a file that did not come, a moment with no network: it is tried again by itself, and after that at a click)
   let tries = 0;
@@ -1287,6 +1321,7 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  post.scale = Math.max(0.25, Math.min(1, renderScale(state.qualityLevel ?? 1)));
   post.setSize(innerWidth, innerHeight);
   hands.setSize(camera.aspect); hands.scene.userData.h = innerHeight;
   hands.rightInset = coarse && camera.aspect < 1 ? 104 / innerWidth : 0;   // the phone's column of buttons, upright
@@ -1376,7 +1411,7 @@ function frame() {
   wind.update(dt);
   shoots.tick(now); shoots.update(player.pos, player.yaw);
   sky.update(now, camera);
-  world.update(now);
+  world.update(now); world.cullFuzz(player.pos);
   whimsyHooks.mazeTime = state.mazeTime;
   updateWhimsy(world.whimsy, dt, player, now, whimsyHooks);
   beetles.update(dt, now, player, playing && player.lie < 0.02);

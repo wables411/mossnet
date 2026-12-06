@@ -32,6 +32,18 @@ export function installAsmr(Ambience) {
     const shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 5200; shelf.gain.value = 3;
     this.near = ctx.createGain(); this.near.gain.value = 1.5;
     this.near.connect(shelf).connect(this.master);
+    this.spots = []; this.lyawSet = NaN;
+    // The heads. A sound placed in space goes through a head-shaped (HRTF) panner, and making one is heavy work that
+    // the browser does with the sound thread held up: one made for every footstep, drip and click was the sound
+    // running dry every few seconds for as long as he walked. So a few are made here, once, and lent out: a sound
+    // takes one that is free, turns it to where it is, and gives it back when it is over (spot and reap, below).
+    this.heads = [];
+    if (ctx.createPanner) for (let i = 0; i < 10; i++) {
+      const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1; p.rolloffFactor = 0;
+      const dry = ctx.createGain(), nr = ctx.createGain(), vb = ctx.createGain(); dry.gain.value = 0; nr.gain.value = 0; vb.gain.value = 0;
+      p.connect(dry).connect(this.master); p.connect(nr).connect(this.near); p.connect(vb).connect(this.verbIn);
+      this.heads.push({ p, dry, nr, vb, until: 0 });
+    }
     const L = ctx.listener;
     if (L.positionX) { L.positionX.value = 0; L.positionY.value = 0; L.positionZ.value = 0; } else if (L.setPosition) L.setPosition(0, 0, 0);
   };
@@ -54,10 +66,16 @@ export function installAsmr(Ambience) {
 
   // which way the walker's head faces and how fast they go (0..1), every frame
   P.listen = function (yaw, speed) {
+    if (!Number.isFinite(yaw)) return;      // (a turn that is not a number would stop the whole frame here)
     this.lyaw = yaw; this.speed = speed;
     if (!this.started) return;
+    if (Math.abs(yaw - this.lyawSet) < 0.0015) return;      // the head has not turned: nothing to tell the listener
+    this.lyawSet = yaw;
     const L = this.ctx.listener, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    if (L.forwardX) { const t = this.ctx.currentTime; L.forwardX.setTargetAtTime(fx, t, 0.02); L.forwardY.setTargetAtTime(0, t, 0.02); L.forwardZ.setTargetAtTime(fz, t, 0.02); L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
+    // (set, not glided: a glide on the listener makes every head work out its bearing afresh for each one of the
+    // forty-eight thousand samples in a second, for as long as the glide is on the books, and one asked for every
+    // frame is never off them. The heads cross-fade from one bearing to the next themselves.)
+    if (L.forwardX) { L.forwardX.value = fx; L.forwardZ.value = fz; }
     else if (L.setOrientation) L.setOrientation(fx, 0, fz, 0, 1, 0);
   };
 
@@ -69,21 +87,50 @@ export function installAsmr(Ambience) {
     const inp = ctx.createGain(); inp.gain.value = o.gain ?? 1;
     const rel = az + this.lyaw;                                   // the bearing from the nose (forward is az = -yaw)
     inp.panValue = Math.sin(rel) * Math.cos(el);
-    let out;
-    if (this.asmr && ctx.createPanner) {
-      const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1; p.rolloffFactor = 0;
-      const x = Math.sin(az) * Math.cos(el) * dist, y = Math.sin(el) * dist, z = -Math.cos(az) * Math.cos(el) * dist;
-      if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
-      out = p;
-    } else { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, inp.panValue)); out = p; }
+    const now = ctx.currentTime, life = o.life ?? 8;
     // far things are duller and quieter, and more of them is the room
     const far = Math.max(0, Math.min(1, (dist - 1) / 12));
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 16000 - 11000 * far;
     const lvl = ctx.createGain(); lvl.gain.value = o.flat ? 1 : 1 / (1 + far * 1.4);
-    inp.connect(lp).connect(lvl).connect(out); out.connect(dry);
-    if (!o.near && o.verb !== 0) { const send = ctx.createGain(); send.gain.value = (o.verb ?? 1) * (0.5 + 0.8 * far); out.connect(send).connect(this.verbIn); }
-    inp.out = out;
+    const verb = !o.near && o.verb !== 0 ? (o.verb ?? 1) * (0.5 + 0.8 * far) : 0;
+    inp.connect(lp).connect(lvl);
+    // a head that is free (see asmrStart), unless told plain or the close sound is off; if every one is in use, plain
+    let head = null;
+    if (this.asmr && !o.plain) for (const h of this.heads) if (h.until <= now) { head = h; break; }
+    if (head) {
+      const p = head.p, x = Math.sin(az) * Math.cos(el) * dist, y = Math.sin(el) * dist, z = -Math.cos(az) * Math.cos(el) * dist;
+      if (p.positionX) { for (const a of [p.positionX, p.positionY, p.positionZ]) a.cancelScheduledValues(0); p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
+      head.dry.gain.value = o.near ? 0 : 1; head.nr.gain.value = o.near ? 1 : 0; head.vb.gain.value = verb;
+      head.until = now + life;
+      lvl.connect(p);
+      // (what comes out of the head, for a caller that sends it somewhere more: its own tap, taken down with the rest)
+      const tap = ctx.createGain(); p.connect(tap);
+      inp.out = tap; inp.panner = p;
+      this.spots.push({ until: now + life, nodes: [inp, lp, lvl, tap], from: p, tap });
+    } else {
+      const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, inp.panValue));
+      lvl.connect(p); p.connect(dry);
+      const nodes = [inp, lp, lvl, p];
+      if (verb > 0) { const send = ctx.createGain(); send.gain.value = verb; p.connect(send).connect(this.verbIn); nodes.push(send); }
+      inp.out = p; inp.panner = null;
+      this.spots.push({ until: now + life, nodes });
+    }
     return inp;
+  };
+  // what a sound stood on is taken down again when the sound is over (o.life seconds). Left standing, every drip,
+  // step and call that had ever sounded stayed wired to the speakers, silent, until the browser got round to it.
+  P.reap = function () {
+    const now = this.ctx.currentTime, keep = [];
+    for (const s of this.spots) {
+      if (s.until > now) { keep.push(s); continue; }
+      if (s.from) {
+        try { s.from.disconnect(s.tap); } catch { /* already gone */ }
+        // (a head that was moved along a line, the smoke's drift, keeps the line on its books and goes on working it out sample by sample: wipe it)
+        if (s.from.positionX) for (const a of [s.from.positionX, s.from.positionY, s.from.positionZ]) { const v = a.value; a.cancelScheduledValues(0); a.value = v; }
+      }
+      for (const n of s.nodes) { try { n.disconnect(); } catch { /* already gone */ } }
+    }
+    this.spots = keep;
   };
   // somewhere round the head: a bearing from the nose in degrees (right is +), a height angle, a distance
   P.by = function (relDeg, elDeg, dist, o = {}) { return this.spot(-this.lyaw + relDeg * Math.PI / 180, dist, elDeg * Math.PI / 180, { near: true, flat: true, ...o }); };
@@ -279,6 +326,7 @@ export function installAsmr(Ambience) {
     const want = this.asmr ? Math.max(0, Math.min(1, (this.stillT - 2.5) / 4.5)) : 0;
     this.close += (want - this.close) * Math.min(1, dt * (want > this.close ? 0.5 : 3.5));
     const now = this.ctx.currentTime;
+    if (now > (this.nextReap || 0)) { this.nextReap = now + 0.5; this.reap(); }
     if (this.near) this.near.gain.setTargetAtTime(1.5 + 0.9 * this.close, now, 0.4);
     if (this.close < 0.3) { this.nextNear = this.t + 1.5; return; }
     if (this.t > this.nextNear) {
@@ -298,7 +346,7 @@ export function installAsmr(Ambience) {
         // a wing going by the ear: it crosses from one side to the other
         const ctx = this.ctx, a0 = Math.random() * Math.PI * 2, dur = rnd(0.5, 0.9);
         const d = this.spot(a0, 0.5, 0.15, { near: true, flat: true });
-        if (d.out.positionX) { const a1 = a0 + (Math.random() < 0.5 ? -1 : 1) * rnd(1.2, 2.4); d.out.positionX.linearRampToValueAtTime(Math.sin(a1) * 0.5, now + dur); d.out.positionZ.linearRampToValueAtTime(-Math.cos(a1) * 0.5, now + dur); }
+        if (d.panner && d.panner.positionX) { const a1 = a0 + (Math.random() < 0.5 ? -1 : 1) * rnd(1.2, 2.4), q = d.panner; q.positionX.setValueAtTime(q.positionX.value, now); q.positionZ.setValueAtTime(q.positionZ.value, now); q.positionX.linearRampToValueAtTime(Math.sin(a1) * 0.5, now + dur); q.positionZ.linearRampToValueAtTime(-Math.cos(a1) * 0.5, now + dur); }
         const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(rnd(170, 230), now); o.frequency.linearRampToValueAtTime(rnd(150, 250), now + dur);
         const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.2;
         const g = ctx.createGain(); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.012 * lvl, now + dur * 0.4); g.gain.linearRampToValueAtTime(0, now + dur);

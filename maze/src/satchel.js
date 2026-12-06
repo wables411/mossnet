@@ -6,7 +6,7 @@
 // the same slot) uses it: the Book and Quill and the signed books open the
 // journal, the hand torch is switched. Everything here is drawn in code; the
 // contents are kept in localStorage. The satchel starts empty.
-import { kept } from './store.js?v=11e55b64';
+import { kept } from './store.js?v=8a0df241';
 const KEY = 'moss-maze-satchel-v1';
 export const COLS = 4, ROWS = 7, SLOTS = COLS * ROWS;
 

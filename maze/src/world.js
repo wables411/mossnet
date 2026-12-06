@@ -5,15 +5,17 @@
 // is overhead, the moss curtains and crest tufts, the props the location
 // calls for, and the exit opening.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { WALL } from './maze.js?v=11e55b64';
-import { noise3, fbm3 } from './noise.js?v=11e55b64';
-import { makeMossMaterial, FACE_MARKS } from './materials.js?v=11e55b64';
-import { hangClumpGeometry, MeshBuilder, disp, setCarve, makeLowField, curtainTexture, beardTexture, drapeTexture, vineTexture, grassClumpGeometry, bladeTexture, TUFT_VARIANTS, shaftTexture, glowTexture } from './geometry.js?v=11e55b64';
-import { buildCanopy, buildTrees, buildCaveCeiling, buildVaults, buildLogs, buildBoulders, buildMushrooms, buildPlants, buildStream, buildCushions, buildBoughMoss, buildScans, buildLogWalls, buildTrunkWalls, buildWater, wallSpots } from './props.js?v=11e55b64';
-import { buildWhimsy } from './whimsy.js?v=11e55b64';
-import { mossTypes } from './locations.js?v=11e55b64';
-import { makeCardMaterial, cardDepthMaterial, wind } from './wind.js?v=11e55b64';
-import { Passability } from './passable.js?v=11e55b64';
+import { WALL } from './maze.js?v=8a0df241';
+import { noise3, fbm3 } from './noise.js?v=8a0df241';
+import { makeMossMaterial, FACE_MARKS } from './materials.js?v=8a0df241';
+import { hangClumpGeometry, MeshBuilder, disp, setCarve, makeLowField, curtainTexture, beardTexture, drapeTexture, vineTexture, grassClumpGeometry, bladeTexture, TUFT_VARIANTS, shaftTexture, glowTexture } from './geometry.js?v=8a0df241';
+import { buildCanopy, buildTrees, buildCaveCeiling, buildVaults, buildLogs, buildBoulders, buildMushrooms, buildPlants, buildStream, buildCushions, buildBoughMoss, buildScans, buildLogWalls, buildTrunkWalls, buildWater, wallSpots } from './props.js?v=8a0df241';
+import { buildWhimsy } from './whimsy.js?v=8a0df241';
+import { mossTypes } from './locations.js?v=8a0df241';
+import { makeCardMaterial, cardDepthMaterial, wind } from './wind.js?v=8a0df241';
+import { Passability } from './passable.js?v=8a0df241';
+
+const FUZZ_FAR = 14;      // metres past which the pile on a piece of log wall is not drawn (cullFuzz): at that range a strand is under a pixel
 
 // the photo sets: texture repeats per metre, a tint over the photo, a tint over the moss grown on it
 export const MATERIAL_SPECS = {
@@ -46,7 +48,7 @@ export class World {
     this.curtainTex = curtainTexture(); this.hangTex = [drapeTexture(), beardTexture(), vineTexture()]; this.tuftTex = bladeTexture(true); this.shaftTex = shaftTexture(); this.glowTex = glowTexture();
     this.obstacles = []; this.stream = null; this.waters = []; this.waterLevel = null; this.types = null; this.weather = { rain: 0, snow: 0, fog: 0, wind: 0.2 };
     this.low = makeLowField();
-    this.shootSources = []; this.shootFaces = []; this.fuzzMeshes = [];
+    this.shootSources = []; this.shootFaces = []; this.fuzzMeshes = []; this.farFuzz = [];
     this.floorY = () => 0;
   }
 
@@ -57,7 +59,7 @@ export class World {
     this.group.traverse(o => { if (o.geometry) geos.add(o.geometry); });
     for (const g of geos) g.dispose();
     for (const m of this.materials) m.dispose();
-    this.group = null; this.materials = []; this.obstacles = []; this.stream = null; this.waters = []; this.waterLevel = null; this.shootSources = []; this.shootFaces = []; this.fuzzMeshes = []; this.whimsy = null; this.cushions = null; this.wallGeos = [];
+    this.group = null; this.materials = []; this.obstacles = []; this.stream = null; this.waters = []; this.waterLevel = null; this.shootSources = []; this.shootFaces = []; this.fuzzMeshes = []; this.farFuzz = []; this.whimsy = null; this.cushions = null; this.wallGeos = [];
   }
 
   // The stream's course. A dead end well away from the start is its spring; from there it follows the open cells
@@ -848,6 +850,17 @@ export class World {
   setFuzzQuality(q) {
     // draw only the lower layers when the budget drops; the shader keeps their spacing
     for (const f of this.fuzzMeshes) f.count = Math.max(2, Math.round(f.userData.layers * (0.3 + 0.7 * q)));
+    this.fuzzQ = q;
+  }
+  // the pile on things that come in pieces (the log walls): drawn only on the pieces near enough for it to be seen
+  // as pile, and fewer shells of it when the budget is short
+  cullFuzz(pos) {
+    const q = this.fuzzQ ?? 1, far = FUZZ_FAR * (0.6 + 0.4 * q);
+    for (const p of this.farFuzz) {
+      const d = Math.hypot(p.at.x - pos.x, p.at.z - pos.z) - p.r;
+      const n = d > far ? 0 : Math.max(2, Math.round(p.shells.length * (0.3 + 0.7 * q)));
+      for (let k = 0; k < p.shells.length; k++) p.shells[k].visible = k < n;
+    }
   }
 
   update(t) {

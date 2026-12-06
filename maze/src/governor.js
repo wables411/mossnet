@@ -49,13 +49,17 @@ export class Governor {
     if (this.hold > 0) { this.hold--; return; }
     if (dtMs > 250) return;      // a tab switch, not a frame
     this.samples.push(dtMs);
-    this.probe = this.samples.length === 15;
+    // (timing a frame to the card's finish stops the game for that long, so it is only asked for when it is needed:
+    // while the frames are coming slower than sixty a second and it has to be told why. At sixty it is never asked.)
+    this.probe = !!this.wantWork && this.samples.length === 15;
     if (this.samples.length < 30) return;   // half a second at 60 Hz, two at 15: a weak device drops fast
 
     const s = [...this.samples].sort((a, b) => a - b);
     this.samples.length = 0;
     // the display rate: the fast frames tell us what is possible
     const fast = s[Math.floor(s.length * 0.1)];
+    if (fast >= 16.7 * 1.15) { if (!this.wantWork) this.work = undefined; this.wantWork = true; } else this.wantWork = false;
+    if (this.wantWork && this.work === undefined) return;      // (not known yet which it is: the next batch times a frame, then decides)
     // Frames slower than 60 a second mean one of two things. Either the screen (or the browser) is only showing
     // 30 or 50, and then drawing a frame takes far less time than the wait between frames; or the picture is too
     // heavy for this machine at this size, and then drawing it IS the wait. Only the first is a rate to settle

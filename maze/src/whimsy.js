@@ -7,14 +7,14 @@
 // here is a single instanced mesh or two, placed through the walkability guard,
 // standing on world.floorY, and animated for a few instances a frame at most.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { canvasTexture, lumpGeometry, withAO, disp } from './geometry.js?v=11e55b64';
-import { WALL } from './maze.js?v=11e55b64';
-import { noise3 } from './noise.js?v=11e55b64';
-import { makeCardMaterial } from './wind.js?v=11e55b64';
-import { surfaceAt } from './props.js?v=11e55b64';
-import { FINDS } from './finds.js?v=11e55b64';
-import { buildAnimal, updateAnimal } from './animals.js?v=11e55b64';
-import { buildCast, updateCast } from './cast.js?v=11e55b64';
+import { canvasTexture, lumpGeometry, withAO, disp } from './geometry.js?v=8a0df241';
+import { WALL } from './maze.js?v=8a0df241';
+import { noise3 } from './noise.js?v=8a0df241';
+import { makeCardMaterial } from './wind.js?v=8a0df241';
+import { surfaceAt } from './props.js?v=8a0df241';
+import { FINDS } from './finds.js?v=8a0df241';
+import { buildAnimal, updateAnimal } from './animals.js?v=8a0df241';
+import { buildCast, updateCast } from './cast.js?v=8a0df241';
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), E = new THREE.Euler();
 const rnd = (a, b) => a + Math.random() * (b - a);

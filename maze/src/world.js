@@ -5,15 +5,15 @@
 // is overhead, the moss curtains and crest tufts, the props the location
 // calls for, and the exit opening.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { WALL } from './maze.js?v=8a0df241';
-import { noise3, fbm3 } from './noise.js?v=8a0df241';
-import { makeMossMaterial, FACE_MARKS } from './materials.js?v=8a0df241';
-import { hangClumpGeometry, MeshBuilder, disp, setCarve, makeLowField, curtainTexture, beardTexture, drapeTexture, vineTexture, grassClumpGeometry, bladeTexture, TUFT_VARIANTS, shaftTexture, glowTexture } from './geometry.js?v=8a0df241';
-import { buildCanopy, buildTrees, buildCaveCeiling, buildVaults, buildLogs, buildBoulders, buildMushrooms, buildPlants, buildStream, buildCushions, buildBoughMoss, buildScans, buildLogWalls, buildTrunkWalls, buildWater, wallSpots } from './props.js?v=8a0df241';
-import { buildWhimsy } from './whimsy.js?v=8a0df241';
-import { mossTypes } from './locations.js?v=8a0df241';
-import { makeCardMaterial, cardDepthMaterial, wind } from './wind.js?v=8a0df241';
-import { Passability } from './passable.js?v=8a0df241';
+import { WALL } from './maze.js?v=3c50286c';
+import { noise3, fbm3 } from './noise.js?v=3c50286c';
+import { makeMossMaterial, FACE_MARKS } from './materials.js?v=3c50286c';
+import { hangClumpGeometry, MeshBuilder, disp, setCarve, makeLowField, curtainTexture, beardTexture, drapeTexture, vineTexture, grassClumpGeometry, bladeTexture, TUFT_VARIANTS, shaftTexture, glowTexture } from './geometry.js?v=3c50286c';
+import { buildCanopy, buildTrees, buildCaveCeiling, buildVaults, buildLogs, buildBoulders, buildMushrooms, buildPlants, buildStream, buildCushions, buildBoughMoss, buildScans, buildLogWalls, buildTrunkWalls, buildWater, wallSpots } from './props.js?v=3c50286c';
+import { buildWhimsy } from './whimsy.js?v=3c50286c';
+import { mossTypes } from './locations.js?v=3c50286c';
+import { makeCardMaterial, cardDepthMaterial, wind } from './wind.js?v=3c50286c';
+import { Passability } from './passable.js?v=3c50286c';
 
 const FUZZ_FAR = 14;      // metres past which the pile on a piece of log wall is not drawn (cullFuzz): at that range a strand is under a pixel
 

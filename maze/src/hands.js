@@ -9,10 +9,10 @@
 // themselves in the picture's alpha, which is how the camera pass knows to keep them sharp (post.js).
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
-import { buildMQ01 } from './mq01.js?v=8a0df241';
-import { wind } from './wind.js?v=8a0df241';
-import { Razor } from './razor.js?v=8a0df241';
-import { gloveMaterial, wearGlove, gloveOf, handAnatomy } from './gloves.js?v=8a0df241';
+import { buildMQ01 } from './mq01.js?v=3c50286c';
+import { wind } from './wind.js?v=3c50286c';
+import { Razor } from './razor.js?v=3c50286c';
+import { gloveMaterial, wearGlove, gloveOf, handAnatomy } from './gloves.js?v=3c50286c';
 
 const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -37,7 +37,10 @@ export const POSES = {
   // the fingers, the head standing clear above the fist with its lens facing the way he looks
   torch:   { pos: [0.17, -0.17, -0.42], fwd: [-0.05, 0.05, -1], palm: [-0.93, 0, 0.36], curl: [1.0, 0.85, 1.25, 1.3, 1.34, 1.36], k: [1, 1.2, 0.85] },   // a fist round its body, the thumb laid over the fingers
   // a cigarette between the first two fingers, the hand resting low
-  cig:     { pos: [0.2, -0.16, -0.4], fwd: [-0.42, 0.5, -0.76], palm: [-0.5, -0.74, -0.2], curl: [0.75, 0.5, 0.3, 0.36, 1.0, 1.12], k: [0.8, 1, 0.7], fan: [0.1, -0.04, 0, 0], lean: 0.42 },   // a hand at ease, the back of it up: the first two fingers out with the cigarette between them, the other two folded under, the thumb in against them
+  // (a hand at ease, the back of it up: the first two fingers out almost straight with the cigarette between them,
+  // the other two curled a little more each, as a relaxed hand's fingers fall, never hooked under like a claw; the
+  // thumb loosely in beside the forefinger. 2026-12-07: was curl [0.75, 0.5, 0.3, 0.36, 1.0, 1.12], k [0.8, 1, 0.7])
+  cig:     { pos: [0.2, -0.16, -0.4], fwd: [-0.42, 0.5, -0.76], palm: [-0.5, -0.74, -0.2], curl: [0.4, 0.15, 0.12, 0.16, 0.62, 0.78], k: [0.9, 0.85, 0.45], fan: [0.1, -0.04, 0, 0], lean: 0.42 },
   // and at the mouth
   // (the palm to the face, the fingers lying across under the bottom of the picture, the cigarette standing up from
   // between them into view; the wrist's place is trimmed as he does it, so that the filter comes to MOUTH)
@@ -84,6 +87,15 @@ export const PINCHED = { j: [[0.55, 0.75, 0.4], [0.95, 1.05, 0.5], [1.1, 1.2, 0.
 const LIPS = [0.04, 0.2, -1];
 export const MOUTH = [0, -0.094, -0.29];
 export const LIGHT = { fill: 0.34, sun: 0.22, key: 0.95, keySun: 0.45, rim: 0.5 };
+// the grip settling as the hand comes to rest: how much tighter the fingers take it (radians a joint, at its most),
+// how soon after stopping that is (s), and how far the wrist gives under the weight (m). FLEXJ: how a finger's own
+// movement is shared over its three joints (knuckle, middle, last)
+export const SETTLE = { squeeze: 0.11, peak: 0.11, dip: 0.0045 };
+const FLEXJ = [0.55, 1, 0.7];
+// the hands' own life while they hold a thing still (see Hands.life): breathing in the fingers (radians), and how
+// often (s, from..to) the hand does something of its own with what it holds. on: false puts the hands back to how
+// they moved before all this (to compare)
+export const LIFE = { breathe: 0.03, every: [4.5, 9], on: true, mouthSmooth: true };
 export const MOTION = { follow: 5, max: 0.3, turn: 0.5, shift: 0.05, roll: 0.22, side: 0.011, up: 0.006, lower: 0.012, back: 0.012, tilt: 0.012, shove: 0.012, pitch: 1.2, breath: 0.0022 };
 export const HOLD = {
   // A handle is held in the POWER GRIP: lying aslant across the palm from the root of the forefinger to the heel of
@@ -112,7 +124,10 @@ export const HOLD = {
   // onto its face, and the upper half of it standing clear of the hand. (The hand's fingers point across it, not
   // up it: a hand cannot close on a thing as wide as itself that lies along its fingers, it can only be a shelf.)
   // The fingers find their hold on its box (grasp 'box'); thumb: where the thumb's pad lies, on its face
-  device: { at: [0.113, 0.021, 0.012], x: [0.819, 0, -0.574], y: [0.574, 0, 0.819], grasp: 'box', hook: true, press: 0.8, thumb: [-0.031, -0.036, 0.0175] },
+  // (the thumb lies along the lower face, near straight, its pad on the buttons and facing into it, as a thumb on a
+  // phone does; 2026-12-07: it was sent to [-0.031, -0.036, 0.0175], too near its own root, and stood up off the
+  // face in a hook)
+  device: { at: [0.113, 0.021, 0.012], x: [0.819, 0, -0.574], y: [0.574, 0, 0.819], grasp: 'box', hook: true, press: 0.8, thumb: [0.002, -0.02, 0.012], thumbFace: [0, 0, -1] },
   // The pack is held as the handheld is, only smaller: across the fingers, its far edge in the hook of the
   // fingertips, the thumb on its face. (In the right hand it is turned about so its face is still outward.)
   pack: { at: [0.129, 0.024, 0.018], x: [0.819, 0, -0.574], y: [0.574, 0, 0.819], grasp: 'box', hook: true, press: 0.8, thumb: [-0.012, -0.012, 0.02] },
@@ -233,7 +248,23 @@ export class Arm {
     const tk = tgt.k || [1, 1.15, 0.8];
     if (!this.cur) this.cur = { pos: tgt.pos.clone(), quat: tgt.quat.clone(), curl: tgt.curl.slice(), k: tk.slice() };
     const c = this.cur;
-    c.pos.lerp(tgt.pos, k); c.quat.slerp(tgt.quat, k);
+    if (!c.p1) { c.p1 = c.pos.clone(); c.q1 = c.quat.clone(); c.spd = 0; c.st = 9; c.was = c.pos.clone(); }
+    if (tgt.smooth) {
+      // A hand does not leave at full speed and stop dead: it gathers speed and comes in softly. Two easings one
+      // after the other (each a little quicker, so the whole takes about as long) start it from still.
+      const k2 = 1 - Math.pow(1 - k, 1.7);
+      c.p1.lerp(tgt.pos, k2); c.q1.slerp(tgt.quat, k2); c.pos.lerp(c.p1, k2); c.quat.slerp(c.q1, k2);
+    } else { c.pos.lerp(tgt.pos, k); c.quat.slerp(tgt.quat, k); c.p1.copy(c.pos); c.q1.copy(c.quat); }
+    // and when it comes to rest with a thing in it, the fingers take it a little tighter and ease off again, and the
+    // wrist gives under its weight: the grip SETTLES (st: seconds since the hand came to rest)
+    if (tgt.dt > 0) {
+      const v = c.was.distanceTo(c.pos) / tgt.dt; c.was.copy(c.pos);
+      c.pk = Math.max(v, (c.pk || 0) * Math.exp(-tgt.dt * 1.5));          // how fast it has lately been going
+      if (c.pk > 0.35 && v < 0.12 && c.st > 0.6) { c.st = 0; c.pk = 0; }
+      c.spd += (v - c.spd) * Math.min(1, tgt.dt * 14); c.st += tgt.dt;
+    }
+    const sq = tgt.settle ? SETTLE.squeeze * (c.st / SETTLE.peak) * Math.exp(1 - c.st / SETTLE.peak) : 0;
+    c.sq = sq;
     for (let i = 0; i < 6; i++) c.curl[i] += (tgt.curl[i] - c.curl[i]) * k;
     for (let i = 0; i < 3; i++) c.k[i] += (tk[i] - c.k[i]) * k;
     c.sp = (c.sp || 0) + ((tgt.spread || 0) - (c.sp || 0)) * k;
@@ -244,9 +275,20 @@ export class Arm {
     // nothing held, from the pose's one curl a finger
     if (!c.j) { c.j = [0, 1, 2, 3].map(() => [0, 0, 0]); c.th = [0, 0, 0, 0, 0, 0]; }
     const gl = tgt.loose || [1, 1, 1, 1], g = (gl[0] + gl[1] + gl[2] + gl[3]) / 4;
-    for (let fi = 0; fi < 4; fi++) for (let i = 0; i < 3; i++) { const want = tgt.joints ? tgt.joints[fi][i] * gl[fi] : tgt.curl[2 + fi] * tk[i]; c.j[fi][i] += (want - c.j[fi][i]) * k; }
-    { const wt = tgt.thumb ? tgt.thumb.map((v, i) => i < 4 ? v * (0.5 + 0.5 * g) : v) : [tgt.curl[0], tgt.curl[1] * 0.35, tgt.curl[1] * 0.8, tgt.curl[1] * 0.8]; const kt = tgt.thumbK || k; for (let i = 0; i < 6; i++) c.th[i] += ((wt[i] || 0) - c.th[i]) * kt; }
+    // (flex: what the hand's own life adds to each finger, see Hands.life; spread over its joints as a finger moves of itself)
+    const fx = tgt.flex, kf = tgt.fingerK || k;
+    for (let fi = 0; fi < 4; fi++) for (let i = 0; i < 3; i++) {
+      let want = tgt.joints ? tgt.joints[fi][i] * gl[fi] : tgt.curl[2 + fi] * tk[i];
+      if (fx) want += fx[fi] * FLEXJ[i];
+      if (sq) want += sq * FLEXJ[i];
+      c.j[fi][i] += (want - c.j[fi][i]) * kf;
+    }
+    { const wt = tgt.thumb ? tgt.thumb.map((v, i) => i < 4 ? v * (0.5 + 0.5 * g) : v) : [tgt.curl[0], tgt.curl[1] * 0.35, tgt.curl[1] * 0.8, tgt.curl[1] * 0.8];
+      const tf = tgt.tflex; if (tf) for (let i = 0; i < 6; i++) wt[i] = (wt[i] || 0) + (tf[i] || 0);
+      if (sq) { wt[2] = (wt[2] || 0) + sq * 0.5; wt[3] = (wt[3] || 0) + sq * 0.7; }
+      const kt = tgt.thumbK || kf; for (let i = 0; i < 6; i++) c.th[i] += ((wt[i] || 0) - c.th[i]) * kt; }
     const T = this._a.copy(c.pos).add(add);
+    if (sq) T.y -= sq / SETTLE.squeeze * SETTLE.dip;
     // shoulder to wrist: the elbow sits on the circle both bones allow, swung down and out
     const d3 = this._b.copy(T).sub(this.S); let d = d3.length();
     if (this.free) return this.solveFree(T, c);
@@ -1302,6 +1344,13 @@ export class Hands {
       }
       // (the pack is given a small shake, and one of them stands up out of the rest)
       if (K && what === 'pack') this._add.y += 0.01 * Math.exp(-Math.pow((KT - 0.6) / 0.05, 2)) - 0.004 * Math.exp(-Math.pow((KT - 0.72) / 0.06, 2));
+      // the hand's own life: breathing in the fingers, and now and then something it does with what it holds
+      tgt.dt = dt;
+      const free = !K && !(L && L.side === side) && !(Fd && Fd.side === side) && !looking && !quick && !steer;
+      const calm = free && (what === 'torch' || what === 'device' || (what === 'cig' && this.cig.phase === 'rest'));
+      tgt.smooth = LIFE.on && free && what !== 'razor' && !(what === 'cig' && this.cig.phase === 'tap') && !(atMouth && !LIFE.mouthSmooth);
+      tgt.settle = LIFE.on && free && what !== 'razor' && what !== 'cig';
+      if (LIFE.on && dt > 0 && what && what !== 'razor') this.life(side, what, dt, tm, calm, tgt, arm);
       arm.update(tgt, 1 - Math.exp(-dt * (K ? TAKE.speed : 1) * (quick ? quick : what === 'razor' ? 60 : looking ? 13 : what === 'cig' ? (this.cig.phase === 'tap' ? 22 : taking ? 9 : pose === POSES.cigLips ? 7 : 5) : 9)), this._add);
       if (what === 'cig') this.placeCig(arm);
       // the hand that takes one is brought to the cigarette standing out of the pack, until the place between its
@@ -1335,7 +1384,7 @@ export class Hands {
           }
         }
       }
-      if (atMouth && dt > 0 && am > 0.9) {
+      if (atMouth && dt > 0 && am > 0.9 && arm.cur.spd < 0.15) {
         this.scene.updateMatrixWorld(true);
         const end = this.rig.worldToLocal(this.props.cig.localToWorld(this._v.set(-0.042, 0, 0)));
         mf[side].addScaledVector(this._w.set(MOUTH[0], MOUTH[1], MOUTH[2]).sub(end), 0.12).clampLength(0, 0.2);
@@ -1410,6 +1459,87 @@ export class Hands {
     this.wisp.mat.uniforms.uColor.value.copy(col).multiplyScalar(1.15);
     this.sparks.update(dt, 0.02, 1.2); this.breath.update(dt, 0.025, 0.8, 1.6);
     const hgt = this.scene.userData.h || 800; this.sparks.mat.uniforms.uScale.value = hgt * 0.9; this.breath.mat.uniforms.uScale.value = hgt * 0.75;
+  }
+
+  // A thumb pressed on the handheld's buttons: a page turned, a letter typed (strength 0..1)
+  press(k = 1) { this.pressT = 0; this.pressK = k; }
+
+  // THE HANDS' OWN LIFE. A hand holding a thing is never a statue: its fingers breathe a little, each in its own
+  // time, and every few seconds it does something with the thing, the small idle play of a hand. What it does
+  // depends on the thing:
+  //   torch:   it takes a fresh hold (the fingers let go a little one after another, the wrist rolls, they shut
+  //            on it again), or the thumb taps its body twice, or the beam is swept slowly over the walls and back
+  //   handheld: the fingers behind it drum on its back, or the thumb rubs across its face
+  //   cigarette, at rest between drags: the thumb comes over to the filter and the two fingers roll it
+  // calm: nothing else is going on with this hand (no timeline, not on its way somewhere). Writes tgt.flex, tgt.tflex
+  // and turns tgt.quat and moves this._add by what it does this instant.
+  life(side, what, dt, tm, calm, tgt, arm) {
+    const S = this.lifeS || (this.lifeS = { Right: { t: 0, next: 3, ev: null, et: 0, was: null }, Left: { t: 0, next: 4.5, ev: null, et: 0, was: null } });
+    const s = S[side], sg = arm.sg, f = s.flex || (s.flex = [0, 0, 0, 0]), th = s.th || (s.th = [0, 0, 0, 0, 0, 0]);
+    const bump = (x, w) => x > 0 && x < w ? Math.pow(Math.sin(Math.PI * x / w), 2) : 0;
+    if (s.was !== what) { s.was = what; s.ev = null; s.t = 0; s.next = LIFE.every[0] * 0.6 + Math.random() * 2; }
+    th.fill(0);
+    // breathing: each finger in its own slow time, a little more in the ones that are not doing the holding
+    const up = what === 'device' && this.deviceUp;
+    for (let i = 0; i < 4; i++) f[i] = LIFE.breathe * (up ? 0.4 : 1) * (0.6 + 0.2 * i) * Math.sin(tm * (0.55 + 0.11 * i) + i * 1.9 + sg);
+    th[1] = LIFE.breathe * 0.6 * Math.sin(tm * 0.47 + 2.3 + sg);
+    // now and then, something of its own
+    if (calm) { s.t += dt; if (!s.ev && s.t > s.next && arm.cur.spd < 0.05) {
+      const pick = { torch: ['regrip', 'tap', 'sweep'], device: ['drum', 'rub'], cig: ['roll'] }[what];
+      if (pick) { s.ev = pick[Math.floor(Math.random() * pick.length)]; s.et = 0; }
+    } }
+    if (s.ev && !calm) s.ev = null;                      // anything else that comes along takes the hand from it
+    let roll = 0, yaw = 0;
+    if (s.ev) {
+      const t = s.et += dt;
+      if (s.ev === 'regrip') {
+        // the fingers let go a little, forefinger first, as the wrist rolls under the thing; then they shut on it
+        // again, the little finger last and a touch tighter, and ease off to how they hold it
+        for (let i = 0; i < 4; i++) f[i] += -0.32 * bump(t - 0.06 * i, 0.5) + 0.08 * bump(t - 0.45 - 0.05 * i, 0.35);
+        th[0] -= 0.12 * bump(t - 0.05, 0.55); th[2] -= 0.3 * bump(t - 0.05, 0.55); roll = 0.16 * bump(t, 0.9);
+        this._add.y += 0.004 * bump(t - 0.1, 0.7);
+        if (t > 1.0) s.ev = null;
+      } else if (s.ev === 'tap') {
+        // the thumb (the part of a fist round the torch that he can see) lifted off the fingers and let fall on
+        // the torch's body, twice, the fist answering each tap
+        const u = bump(t, 0.26) + bump(t - 0.32, 0.26);
+        th[0] -= 0.25 * u; th[2] -= 0.45 * u; th[3] -= 0.35 * u; f[0] += 0.05 * u;
+        this._add.y -= 0.0018 * (bump(t - 0.2, 0.12) + bump(t - 0.52, 0.12));
+        if (t > 0.7) s.ev = null;
+      } else if (s.ev === 'sweep') {
+        // the torch's head turned slowly one way and the other, the beam going over the walls, and back to the path
+        yaw = 0.16 * Math.sin(Math.min(1, t / 2.2) * Math.PI * 2) * bump(t, 2.2) * 1.2; roll = 0.05 * bump(t, 2.2);
+        for (let i = 0; i < 4; i++) f[i] += 0.04 * bump(t, 2.2);
+        if (t > 2.2) s.ev = null;
+      } else if (s.ev === 'drum') {
+        // the fingers behind it drum on its back, the little finger first, twice over
+        for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) f[3 - i] += -0.34 * bump(t - r * 0.42 - i * 0.075, 0.14);
+        if (t > 1.0) s.ev = null;
+      } else if (s.ev === 'rub') {
+        // the thumb swept across its face and back, pressing as it goes
+        th[4] += 0.16 * Math.sin(Math.min(1, t / 1.2) * Math.PI * 2) * bump(t, 1.2) * 2; th[3] += 0.12 * bump(t, 1.2);
+        if (t > 1.2) s.ev = null;
+      } else if (s.ev === 'roll') {
+        // the thumb comes over onto the filter, the two fingers roll it a little back and forth, the others curl in
+        const e = bump(t, 1.5), w = Math.sin(t * 9) * e;
+        th[0] += 0.28 * e; th[2] += 0.2 * e; th[3] += 0.15 * e;
+        f[0] += 0.09 * w; f[1] -= 0.09 * w; f[2] += 0.18 * e; f[3] += 0.2 * e;
+        if (t > 1.5) s.ev = null;
+      }
+      if (!s.ev) { s.t = 0; s.next = LIFE.every[0] + Math.random() * (LIFE.every[1] - LIFE.every[0]); }
+    }
+    // a thumb on the handheld's buttons: pressed in and let up, the handheld giving a little under it
+    if (what === 'device' && this.pressT !== undefined && this.pressT < 0.3) {
+      this.pressT += dt; const p = bump(this.pressT, 0.17) * (this.pressK || 1);
+      th[3] += 0.4 * p; th[2] += 0.22 * p; this._add.z -= 0.003 * p; this._add.y -= 0.0015 * p;
+    }
+    if (roll) {
+      // (about the line the knuckles point along, in the camera's own space)
+      const ax = this._w.set(1, 0, 0).applyMatrix4(arm._m.makeRotationFromQuaternion(tgt.quat).multiply(arm.local)).normalize();
+      tgt.quat.premultiply(this._zq.setFromAxisAngle(ax, roll * sg));
+    }
+    if (yaw) tgt.quat.premultiply(this._zq.setFromAxisAngle(this._w.set(0, 1, 0), yaw * sg));      // (turned about the up of the view)
+    tgt.flex = f; tgt.tflex = th;
   }
 
   // a place in the hands' own picture, as a place in the world that shows at the same spot on the screen

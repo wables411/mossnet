@@ -3,7 +3,7 @@
 // a few seconds. The drawings are a child's, in wax crayon (owner, 2026-11-18:
 // "as if drawn by child"). A hidden Radbro head, once found and tapped, is kept
 // the same way. (The journal the player writes in is src/book.js.)
-import { kept } from './store.js?v=8a0df241';
+import { kept } from './store.js?v=3c50286c';
 
 export const FINDS = {
   yakushima: { kind: 'seedling', title: 'a cedar seedling on a boulder', note: 'rooted in the moss on top of a granite boulder, two hands high, with nothing under it but rock. the thousand-year cedars all began like this; their roots went down over the stone to find the ground.' },
@@ -187,23 +187,74 @@ const SKETCHES = {
     crayon(ctx, bow(170, 138, 178, 108, 186, 138, 6), C.brown, 4); crayon(ctx, bow(192, 140, 198, 120, 204, 140, 6), C.brown, 4);
     letters(ctx, 'tree chair', 96, 30, C.brown, 16);
   },
-  radbro(ctx) {
-    const face = [[62, 96], [66, 74], [84, 60], [100, 74], [112, 60], [150, 68], [162, 98], [152, 128], [112, 142], [78, 134]];
-    colour(ctx, face, C.skin, { gap: 5, ang: 0.2, a: 0.6 });
-    const hair = [[52, 104], [42, 62], [58, 30], [100, 14], [148, 20], [176, 48], [180, 100], [162, 104], [152, 68], [114, 58], [100, 76], [84, 58], [66, 76], [62, 104]];
-    colour(ctx, hair, C.brown, { gap: 4.5, ang: 0.5, a: 0.62 }); crayon(ctx, hair, C.brown, 4.4, { close: true });
-    crayon(ctx, face, C.black, 3, { close: true, amp: 1.3 });
-    for (const [ex, tilt] of [[88, 1], [136, -1]]) {
-      const eye = [[ex - 16, 98 - tilt * 3], [ex - 8, 84 - tilt * 2], [ex + 10, 84 + tilt * 2], [ex + 16, 98 + tilt * 3], [ex + 8, 114], [ex - 10, 112]];
-      colour(ctx, eye, C.tan, { gap: 4, a: 0.6, w: 3 }); crayon(ctx, eye, C.black, 3.6, { close: true, amp: 1 });
-      dot(ctx, ex + 1, 100, 6, C.black);
-    }
-    crayon(ctx, [[70, 76], [104, 86]], C.black, 5, { amp: 1 }); crayon(ctx, [[156, 72], [122, 84]], C.black, 5, { amp: 1 });
-    crayon(ctx, [[102, 128], [124, 127]], C.black, 3.4, { amp: 0.6 });
-    crayon(ctx, zigzag(6, 56, 150, 12, 6), C.green, 3.6, { amp: 0.8 }); crayon(ctx, zigzag(166, 214, 150, 12, 6), C.green, 3.6, { amp: 0.8 });
-    letters(ctx, 'RADBRO', 8, 26, C.dkgreen, 18);
-  },
+  // not a crayon drawing: his face as it is cut into the stone in the maze, from the same mask the walls use
+  // (models/radbro_face.png: red hair, green skin, blue for the cut lines of eyes, brows and mouth), lit from above left
+  radbro(ctx) { stoneFace(ctx); },
 };
+
+// --- Radbro in the stone (the found card's picture). Heights from the mask: the face stands proud of the rock, the hair
+// a little less and combed into ridges, the eyes, brows and mouth cut deep; shaded by the slope, on grey speckled rock
+// with moss in the low places round him.
+const faceMask = { im: null, ok: false, wait: [] };
+const EYES = [[214, 336, 46], [402, 318, 44]];      // his eyes in the mask's 512 square: centre and radius of the iris
+function stoneFace(ctx) {
+  const m = faceMask;
+  if (!m.ok) {
+    m.wait.push(ctx.canvas);
+    if (!m.im) { m.im = new Image(); m.im.onload = () => { m.ok = true; for (const c of m.wait.splice(0)) { const x = c.getContext('2d'); x.clearRect(0, 0, 220, 160); stoneFace(x); } }; m.im.src = 'models/radbro_face.png'; }
+    ctx.fillStyle = '#8a8a84'; ctx.fillRect(0, 0, 220, 160); return;
+  }
+  const W = 220, H = 160, S = 3;                              // drawn at three times the card's size, for the detail
+  const w = W * S, h = H * S, face = 150 * S, fx = (w - face) / 2, fy = (h - face) / 2 + 6 * S;
+  const mc = document.createElement('canvas'); mc.width = w; mc.height = h;
+  const mg = mc.getContext('2d'); mg.drawImage(m.im, fx, fy, face, face);
+  const px = mg.getImageData(0, 0, w, h).data;
+  // a small value noise, so the rock and the moss are not the same everywhere
+  const R = new Float32Array(64 * 64); for (let i = 0; i < R.length; i++) R[i] = Math.random();
+  const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), tx = x - xi, ty = y - yi, a = (xi & 63) + (yi & 63) * 64, b = ((xi + 1) & 63) + (yi & 63) * 64, c = (xi & 63) + ((yi + 1) & 63) * 64, d = ((xi + 1) & 63) + ((yi + 1) & 63) * 64, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty); return (R[a] * (1 - sx) + R[b] * sx) * (1 - sy) + (R[c] * (1 - sx) + R[d] * sx) * sy; };
+  const fbm = (x, y) => vn(x, y) * 0.5 + vn(x * 2.1, y * 2.1) * 0.3 + vn(x * 4.3, y * 4.3) * 0.2;
+  const ht = new Float32Array(w * h), lineAt = new Float32Array(w * h), skinAt = new Float32Array(w * h), hairAt = new Float32Array(w * h), eyeAt = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, r = px[i * 4] / 255, g = px[i * 4 + 1] / 255, bl = px[i * 4 + 2] / 255, al = px[i * 4 + 3] / 255;
+    // the mask's grey ground is not the face: what is red, green or blue is
+    const hair = al * Math.max(0, r - Math.max(g, bl)), skin = al * Math.max(0, g - Math.max(r, bl)), line = al * Math.max(0, bl - 0.55) * 2.2;
+    hairAt[i] = hair; skinAt[i] = skin; lineAt[i] = Math.min(1, line);
+    const rough = fbm(x / 22, y / 22);
+    // the hair in locks falling from the crown, each lock a rounded ridge, not a corrugation
+    const mx = (x - fx) / face * 512, my = (y - fy) / face * 512, ang = Math.atan2(mx - 262, my + 60);
+    const lock = Math.abs(Math.sin(ang * 26 + fbm(mx / 70, my / 70) * 4)), comb = 1 - lock * lock;
+    // in each eye a carved iris stands up from the hollow, and a pupil is drilled into it
+    let eye = 0;
+    for (const [ex, ey, er] of EYES) { const d = Math.hypot(mx - ex, my - ey) / er; if (d < 1) eye = Math.max(eye, d < 0.38 ? 0.15 : 0.62 * Math.sqrt(1 - d * d) + 0.1); }
+    eyeAt[i] = eye * lineAt[i];
+    ht[i] = rough * 0.35 + hair * (0.72 + comb * 0.14) + skin * 1.0 - lineAt[i] * 0.75 + eyeAt[i] * 0.9;
+  }
+  // soften the heights a touch so the edges read as chiselled, not cut out
+  const sm = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; sm[i] = (ht[i] * 4 + ht[i - 1] + ht[i + 1] + ht[i - w] + ht[i + w]) / 8; }
+  const out = mg.createImageData(w, h), o = out.data, k = 10 / S;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    const dx = (sm[i + 1] - sm[i - 1]) * k, dy = (sm[i + w] - sm[i - w]) * k;
+    const nl = 1 / Math.hypot(dx, dy, 1), lit = Math.max(0, (-dx * -0.55 + -dy * -0.62 + 0.56) * nl);
+    const speck = fbm(x / 3, y / 3), grain = 0.86 + speck * 0.22;
+    let base = (0.56 + 0.1 * fbm(x / 60, y / 60)) * grain;
+    // the face is the smoothest stone, worn by hands
+    base *= 1 + skinAt[i] * 0.08;
+    let v = base * (0.35 + lit * 0.85);
+    v *= 1 - lineAt[i] * (0.5 - eyeAt[i] * 0.45);              // deep in the cuts it is dark; the irises catch the light
+    let rr = v * 0.98, gg = v * 0.99, bb = v * 0.93;
+    // moss in the low ground round the head and in the lowest cuts of the hair
+    const low = Math.max(0, 0.3 - sm[i]) * 2.4 * (1 - Math.min(1, (skinAt[i] + hairAt[i] + lineAt[i]) * 3)), moss = Math.min(1, low * (fbm(x / 9 + 40, y / 9) * 1.6 - 0.15));
+    if (moss > 0) { const mv = 0.25 + lit * 0.35 + fbm(x / 2, y / 2) * 0.15; rr = rr * (1 - moss) + mv * 0.42 * moss; gg = gg * (1 - moss) + mv * 0.62 * moss; bb = bb * (1 - moss) + mv * 0.2 * moss; }
+    o[i * 4] = Math.min(255, rr * 255); o[i * 4 + 1] = Math.min(255, gg * 255); o[i * 4 + 2] = Math.min(255, bb * 255); o[i * 4 + 3] = 255;
+  }
+  mg.putImageData(out, 0, 0);
+  ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(mc, 0, 0, W, H);
+  // a soft dark at the edges, as a stone in the dark is seen by a torch
+  const vg = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, 140); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H); ctx.restore();
+}
 
 // the player came upon this place's find: hold the sketch up for a moment (once per visit to a place)
 export class Finds {

@@ -6,7 +6,7 @@
 // the same slot) uses it: the Book and Quill and the signed books open the
 // journal, the hand torch is switched. Everything here is drawn in code; the
 // contents are kept in localStorage. The satchel starts empty.
-import { kept } from './store.js?v=8a0df241';
+import { kept } from './store.js?v=3c50286c';
 const KEY = 'moss-maze-satchel-v1';
 export const COLS = 4, ROWS = 7, SLOTS = COLS * ROWS;
 
@@ -26,10 +26,18 @@ export const TABS = ['hands', 'bag', 'stats', 'finds', 'bugs', 'options'];
 const TAB_NAME = { hands: 'In hand', bag: 'Inventory', stats: 'Stats', finds: 'Finds', bugs: 'Bug book', options: 'Options' };
 const TAB_W = Math.floor((PANEL_W - 6) / TABS.length);
 const PAGE = { x: PAD, y: HEAD + TITLE + PAD, w: PANEL_W - PAD * 2, h: PANEL_H - HEAD - TITLE - PAD * 2 };
+// the second look (?ui=2, ui2.js): the same panel in the SmertGlasses' colours, dark glass with green light in its edges
+const LENS = { '#4a3e32': '#0b150e', '#3f352a': '#09120c', '#5a4c3d': '#11211a', '#362d24': '#060d08', '#2d251d': '#050c07', '#352c23': '#08130c',
+  '#1a1511': '#000000', '#5e5041': '#2c6b42', '#6a2b22': '#16402a', '#9a4a3a': '#7dffa0', '#241d17': '#08120c', '#3b3028': '#1c3526', '#3d1710': '#0b2516',
+  '#120e0b': '#020503', '#d9c6a2': '#c9ffd8', '#6f6052': '#4f8a62', '#15110d': '#000000', '#6b5b49': '#3f8f5a', '#2a221b': '#081a0f', '#3b3127': '#060f09',
+  '#43382d': '#0a1810', '#221c16': '#000000', '#2e261f': '#040906', '#54483a': '#1d4a2d', '#2a1e14': '#06100a', '#a0763f': '#a0ffbe', '#4a3217': '#0b2516' };
+let look = '';
+const ink = c => (look === 'lens' && LENS[c]) || c;
+export function setSatchelLook(l) { look = l; }
 function drawPanel(cv, tab = 'bag') {
   cv.width = PANEL_W; cv.height = PANEL_H;
   const g = cv.getContext('2d');
-  const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const rect = (x, y, w, h, c) => { g.fillStyle = ink(c); g.fillRect(x, y, w, h); };
   const px = (x, y, c) => rect(x, y, 1, 1, c);
   // the stone ground
   rect(0, 0, PANEL_W, PANEL_H, '#4a3e32');
@@ -86,19 +94,19 @@ function drawPanel(cv, tab = 'bag') {
 }
 // a satchel seen from the front: the flap over the body, a buckle; drawn into w x h
 function drawBagGlyph(g, x, y, w, h, c, flap = '#2d251d') {
-  g.fillStyle = c;
+  g.fillStyle = ink(c);
   g.fillRect(x + 1, y + 4, w - 2, h - 5);
   g.fillRect(x, y + 5, w, h - 7);
   g.fillRect(x + 3, y + 1, w - 6, 3);                 // the strap's arch
-  g.fillStyle = flap; g.fillRect(x + 4, y + 2, w - 8, 1);
+  g.fillStyle = ink(flap); g.fillRect(x + 4, y + 2, w - 8, 1);
   g.fillRect(x + 1, y + 8, w - 2, 1);                 // the flap's edge
-  g.fillStyle = c; g.fillRect(x + Math.floor(w / 2) - 1, y + 7, 3, 3);   // the buckle
+  g.fillStyle = ink(c); g.fillRect(x + Math.floor(w / 2) - 1, y + 7, 3, 3);   // the buckle
 }
 // the bag, 16 x 16, for the touch button
 export function drawBagIcon(cv) {
   cv.width = 16; cv.height = 16;
   const g = cv.getContext('2d');
-  g.fillStyle = '#2a1e14'; g.fillRect(1, 5, 14, 10); g.fillRect(2, 4, 12, 12); g.fillRect(5, 1, 6, 4);
+  g.fillStyle = ink('#2a1e14'); g.fillRect(1, 5, 14, 10); g.fillRect(2, 4, 12, 12); g.fillRect(5, 1, 6, 4);
   drawBagGlyph(g, 2, 2, 12, 12, '#a0763f', '#4a3217');
 }
 

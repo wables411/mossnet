@@ -9,7 +9,8 @@
 //
 // The book has to be found first: `found` is false until the pickup in maze 1
 // is walked over, and the whole UI stays hidden until then.
-import { kept } from './store.js?v=8a0df241';
+import { kept } from './store.js?v=3c50286c';
+import { pictures, toDevice, fileName } from './pictures.js?v=3c50286c';
 const KEY = 'moss-maze-book-v1';
 export const COLS = 19;         // characters across a page (114 px at 6 px a glyph)
 export const LINES = 14;        // lines down a page (128 px at 9 px a line)
@@ -178,6 +179,13 @@ export class Book {
     $('#bq-done').addEventListener('click', () => this.close());
     $('#bq-close').addEventListener('click', () => this.close());
     $('#bq-cancel').addEventListener('click', () => this.cancelSign());
+    // the pictures taken (pictures.js): read in when the book opens and whenever one is added
+    this.pics = []; this.picUrl = '';
+    this.loadPics();
+    addEventListener('radmoss-pictures', () => this.loadPics());
+    $('#bq-savepic').addEventListener('click', () => this.savePic());
+    $('#bq-pic').addEventListener('click', () => this.savePic());
+    $('#bq-tear').addEventListener('click', () => this.tearPic());
     $('#bq-signclose').addEventListener('click', () => this.signAndClose());
     // Escape backs out of signing, else closes the book (wherever the focus is: the page, a button, nowhere)
     window.addEventListener('keydown', e => { if (this.isOpen && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.view.kind === 'sign' ? this.cancelSign() : this.close(); } }, true);
@@ -187,6 +195,28 @@ export class Book {
   }
 
   get found() { return !!this.state.found; }
+  async loadPics() {
+    try { this.pics = await pictures.list(); } catch { this.pics = []; }
+    if (this.view.kind === 'pics' && !this.pics.length) this.view = { kind: 'quill', page: this.state.quill.page };
+    if (this.view.kind === 'pics') this.view.page = Math.min(this.view.page, this.pics.length - 1);
+    if (this.isOpen) this.show();
+  }
+  // open straight at the newest picture (the satchel, or a toast's "in your journal")
+  showPics() { if (!this.pics.length) return false; this.view = { kind: 'pics', page: this.pics.length - 1 }; return true; }
+  // the picture on this page to the device: the share sheet on a phone ("Save Image"), a download on a computer
+  async savePic() {
+    const p = this.pics[this.view.page]; if (this.view.kind !== 'pics' || !p) return;
+    const r = await toDevice(p.blob, fileName(p.at));
+    if (r !== 'cancelled' && this.opts.onSaved) this.opts.onSaved(r);
+  }
+  // torn out for good: the first tap asks, the second (within a few seconds) tears
+  async tearPic() {
+    const b = this.$('#bq-tear'), p = this.pics[this.view.page]; if (!p) return;
+    if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Tear it out?'; clearTimeout(this.tearT); this.tearT = setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Tear out'; }, 3000); return; }
+    clearTimeout(this.tearT); b.classList.remove('sure'); b.textContent = 'Tear out';
+    if (this.opts.sound && this.opts.sound.page) this.opts.sound.page();
+    await pictures.remove(p.id);      // the list is read again on the event, and the page shown again
+  }
   reload() { const s = load(); s.view = this.state.view; this.state = s; }      // the account's copy was just put on this device (cloud.js)
   save() { this.state.view = this.view; try { kept.setItem(KEY, JSON.stringify(this.state)); } catch { /* storage blocked */ } dispatchEvent(new Event('moss-maze-kept')); }
   // the pickup was walked over: from now on the book is in the journal
@@ -212,6 +242,7 @@ export class Book {
     this.fit();
     if (this.view.kind === 'sign') this.view = { kind: 'quill', page: this.state.quill.page };
     if (this.view.kind === 'read' && !this.state.signed[this.view.book]) this.view = { kind: 'quill', page: 0 };
+    if (this.view.kind === 'pics' && !this.pics[this.view.page]) this.view = { kind: 'quill', page: this.state.quill.page };
     this.show();
     // the page takes the keyboard (after the key that opened the book has gone by); on phones a tap on the page does
     if (this.view.kind === 'quill' && !matchMedia('(pointer: coarse)').matches) setTimeout(() => this.focusPage(), 0);
@@ -246,6 +277,7 @@ export class Book {
     const root = $('#bq'); root.dataset.kind = kind;
     this.renderShelf();
     if (kind === 'sign') { this.renderSign(); setTimeout(() => this.ti.focus(), 0); return; }
+    if (kind === 'pics') { this.showPic(); this.renderCaret(); this.renderHint(); this.fit(); return; }
     const { pages, page, book } = this.current();
     const cover = kind === 'read' && page < 0;
     root.classList.toggle('cover', cover);
@@ -263,6 +295,17 @@ export class Book {
     }
     this.renderCaret(); this.renderHint();
     this.fit();
+  }
+  showPic() {
+    const $ = this.$, i = this.view.page, p = this.pics[i];
+    $('#bq').classList.remove('cover');
+    $('#bq-pageno').textContent = `Picture ${i + 1} of ${this.pics.length}`;
+    $('#bq-prev').style.visibility = i > 0 ? 'visible' : 'hidden';
+    $('#bq-next').style.visibility = i < this.pics.length - 1 ? 'visible' : 'hidden';
+    if (this.picUrl) URL.revokeObjectURL(this.picUrl);
+    this.picUrl = URL.createObjectURL(p.blob); $('#bq-pic').src = this.picUrl;
+    const d = new Date(p.at);
+    $('#bq-pic-where').textContent = (p.where ? p.where + '\n' : '') + d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   }
   renderHint() {
     const show = this.coarse && this.isOpen && this.view.kind === 'quill' && !this.ta.value && document.activeElement !== this.ta;
@@ -284,10 +327,11 @@ export class Book {
   renderShelf() {
     const $ = this.$, shelf = $('#bq-shelf');
     shelf.innerHTML = '';
-    if (!this.state.signed.length) { shelf.style.display = 'none'; return; }
+    if (!this.state.signed.length && !this.pics.length) { shelf.style.display = 'none'; return; }
     shelf.style.display = 'flex';
     const mk = (label, active, go) => { const b = document.createElement('button'); b.className = 'mc small' + (active ? ' active' : ''); b.type = 'button'; b.textContent = label; b.addEventListener('click', go); shelf.appendChild(b); };
-    mk('Book and Quill', this.view.kind !== 'read', () => { this.view = { kind: 'quill', page: this.state.quill.page }; this.show(); this.focusPage(); });
+    mk('Book and Quill', this.view.kind === 'quill', () => { this.view = { kind: 'quill', page: this.state.quill.page }; this.show(); this.focusPage(); });
+    if (this.pics.length) mk(`Pictures (${this.pics.length})`, this.view.kind === 'pics', () => { this.ta.blur(); this.view = { kind: 'pics', page: this.pics.length - 1 }; this.show(); });
     this.state.signed.forEach((b, i) => mk(b.title, this.view.kind === 'read' && this.view.book === i, () => { this.view = { kind: 'read', book: i, page: -1 }; this.show(); }));
   }
   focusPage() { if (this.view.kind === 'quill') { this.ta.focus({ preventScroll: true }); this.renderCaret(); } }
@@ -317,6 +361,13 @@ export class Book {
   // --- the pages
   turn(dir) {
     if (this.view.kind === 'sign') return;
+    if (this.view.kind === 'pics') {
+      const p = Math.max(0, Math.min(this.pics.length - 1, this.view.page + dir));
+      if (p === this.view.page) return;
+      this.view.page = p;
+      if (this.opts.sound && this.opts.sound.page) this.opts.sound.page();
+      this.show(); return;
+    }
     if (this.view.kind === 'read') {
       const b = this.state.signed[this.view.book];
       const p = Math.max(-1, Math.min(b.pages.length - 1, this.view.page + dir));

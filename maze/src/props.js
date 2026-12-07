@@ -5,11 +5,11 @@
 // stream cut into the floor, a still water level.
 // Each builder takes the build context from World and adds to ctx.group.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { MeshBuilder, disp, withAO, hangClumpGeometry, grassClumpGeometry, bladeTexture, lumpGeometry, fernGeometry, frondTexture, leafPlantGeometry, leafBladeTexture, leafTexture, mushroomTexture, spanishMossTexture } from './geometry.js?v=8a0df241';
-import { fbm3, noise3 } from './noise.js?v=8a0df241';
-import { GLSL_COMMON, makeMossMaterial } from './materials.js?v=8a0df241';
-import { makeCardMaterial } from './wind.js?v=8a0df241';
-import { MATERIAL_SPECS } from './world.js?v=8a0df241';
+import { MeshBuilder, disp, withAO, hangClumpGeometry, grassClumpGeometry, bladeTexture, lumpGeometry, fernGeometry, frondTexture, leafPlantGeometry, leafBladeTexture, leafTexture, mushroomTexture, spanishMossTexture } from './geometry.js?v=3c50286c';
+import { fbm3, noise3 } from './noise.js?v=3c50286c';
+import { GLSL_COMMON, makeMossMaterial } from './materials.js?v=3c50286c';
+import { makeCardMaterial } from './wind.js?v=3c50286c';
+import { MATERIAL_SPECS } from './world.js?v=3c50286c';
 
 // the material a prop borrows from its place's kit
 const kitSpec = (loc, key, fallback) => MATERIAL_SPECS[(loc.kit && loc.kit[key]) || fallback] || MATERIAL_SPECS[fallback];

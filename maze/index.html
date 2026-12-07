@@ -9,7 +9,7 @@
 <link rel="preload" href="fonts/Monocraft.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/FreckleFace-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IMFellEnglish-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=253882e9">
+<link rel="stylesheet" href="styles.css?v=ecad6807">
 </head>
 <body data-mode="loading">
 <canvas id="view"></canvas>
@@ -19,7 +19,7 @@
   <div class="lcd">
     <div class="lcd-bar"><i></i>RADMOSS</div>
     <div class="lcd-screen">
-      <div class="lcd-view"></div>
+      <div class="lcd-view"><div id="rn-profile" class="rn-profile" hidden></div></div>
       <div class="lcd-body">
       <h1><span class="lcd-over">RadMoss:</span>Lost in The Moss</h1>
       <p class="lcd-sub">find a way out or dont</p>
@@ -76,6 +76,7 @@
         <label class="row set"><span>clean screen: no text or buttons</span><input id="set-clean" type="checkbox"></label>
         <label class="row set phone-only"><span>walking joystick</span><input id="set-controls" type="checkbox"></label>
         <label class="row set phone-only"><span>"drag to look" hint</span><input id="set-look" type="checkbox"></label>
+        <div class="row set desk-only" id="set-picdir-row" hidden><span>pictures save to</span><button type="button" id="set-picdir" class="set-btn">downloads</button><button type="button" id="set-picdir-reset" class="set-btn" hidden>use downloads</button></div>
         <button id="settings-done" class="row">done</button>
       </div>
       <div class="controls-list desk-only">
@@ -98,7 +99,7 @@
       <div><span>click</span>razor out: a quick cut (click again to cut back the other way)</div>
       <div><span>right click</span>razor out: the heavy cut</div>
       <div><span>G</span>razor out: look it over</div>
-      <div><span>P</span>copy a picture of the view</div>
+      <div><span>P</span>take a picture: saved to your computer and put in the journal</div>
       <div><span>H</span>clean screen on / off</div>
       <div><span>M</span>sound on / off</div>
       <div><span>esc</span>pause</div>
@@ -185,6 +186,7 @@
 to write</div>
       <textarea id="bq-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="the page"></textarea>
       <div id="bq-cover"><div id="bq-cover-title"></div><div id="bq-cover-by"></div></div>
+      <div id="bq-picpage"><img id="bq-pic" alt="a picture from the maze"><div id="bq-pic-where"></div></div>
       <div id="bq-signpanel">
         <div class="bq-sign-head">Enter Book Title:</div>
         <div id="bq-sign-title"></div>
@@ -201,6 +203,8 @@ to write</div>
       <button id="bq-signclose" class="mc" type="button">Sign and Close</button>
       <button id="bq-cancel" class="mc" type="button">Cancel</button>
       <button id="bq-close" class="mc wide" type="button">Done</button>
+      <button id="bq-savepic" class="mc" type="button">Save</button>
+      <button id="bq-tear" class="mc" type="button">Tear out</button>
     </div>
     <div id="bq-shelf"></div>
   </div>
@@ -261,6 +265,6 @@ to write</div>
   <button id="mute" class="tiny">sound on</button>
 </div>
 
-<script type="module" src="src/main.js?v=8a0df241"></script>
+<script type="module" src="src/main.js?v=3c50286c"></script>
 </body>
 </html>

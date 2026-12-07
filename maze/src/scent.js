@@ -1,7 +1,7 @@
 // The way out, as the air knows it. From every open tile, which way is one tile nearer the exit and how many tiles
 // off it is: the spores in the air drift that way (particles.js), faintly far off and plainly near, so a walker who
 // stops and watches the air can read it. Nothing on the display says so.
-import { WALL } from './maze.js?v=8a0df241';
+import { WALL } from './maze.js?v=3c50286c';
 
 export function scentOf(maze, c) {
   const W = maze.W, H = maze.H, n = W * H;

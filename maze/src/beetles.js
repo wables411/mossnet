@@ -3,7 +3,7 @@
 // and fly when you come too close. A click on one writes it into the Bug Book (the satchel's own tab), kept in
 // localStorage across mazes and visits.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { kept } from './store.js?v=8a0df241';
+import { kept } from './store.js?v=3c50286c';
 
 // the wiki's rarities and their colours; `w` is how often one turns up
 export const RARITY = {

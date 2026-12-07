@@ -1,42 +1,46 @@
 // RadMoss: Lost in The Moss (the 3D moss maze): boot, the level flow, the landing page and the HUD.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=8a0df241';
-import { Player, EYE } from './player.js?v=8a0df241';
-import { Canopy, Body } from './shadow.js?v=8a0df241';
-import { World } from './world.js?v=8a0df241';
-import { makeSky } from './sky.js?v=8a0df241';
-import { Post } from './post.js?v=8a0df241';
-import { Particles } from './particles.js?v=8a0df241';
-import { Ambience } from './audio.js?v=8a0df241';
-import { records, fmtTime } from './score.js?v=8a0df241';
-import { scentOf } from './scent.js?v=8a0df241';
-import { Textures, makeStrandTexture } from './materials.js?v=8a0df241';
-import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=8a0df241';
-import { wind } from './wind.js?v=8a0df241';
-import { Shoots } from './shoots.js?v=8a0df241';
-import { Governor } from './governor.js?v=8a0df241';
-import { Models } from './models.js?v=8a0df241';
-import { updateWhimsy } from './whimsy.js?v=8a0df241';
-import { Book, drawBookIcon } from './book.js?v=8a0df241';
-import { Finds, FINDS, FIND_ORDER } from './finds.js?v=8a0df241';
-import { Satchel } from './satchel.js?v=8a0df241';
-import { Flashlight, TORCH_ANGLE } from './torch.js?v=8a0df241';
-import { Hands, POSES, HOLD, LIGHT, MOTION, handFoley } from './hands.js?v=8a0df241';
-import { Handheld, remiliaToken } from './handheld.js?v=8a0df241';
+import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=3c50286c';
+import { Player, EYE } from './player.js?v=3c50286c';
+import { Canopy, Body } from './shadow.js?v=3c50286c';
+import { World } from './world.js?v=3c50286c';
+import { makeSky } from './sky.js?v=3c50286c';
+import { Post } from './post.js?v=3c50286c';
+import { Particles } from './particles.js?v=3c50286c';
+import { Ambience } from './audio.js?v=3c50286c';
+import { records, fmtTime } from './score.js?v=3c50286c';
+import { scentOf } from './scent.js?v=3c50286c';
+import { Textures, makeStrandTexture } from './materials.js?v=3c50286c';
+import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=3c50286c';
+import { wind } from './wind.js?v=3c50286c';
+import { Shoots } from './shoots.js?v=3c50286c';
+import { Governor } from './governor.js?v=3c50286c';
+import { Models } from './models.js?v=3c50286c';
+import { updateWhimsy } from './whimsy.js?v=3c50286c';
+import { Book, drawBookIcon } from './book.js?v=3c50286c';
+import { Finds, FINDS, FIND_ORDER } from './finds.js?v=3c50286c';
+import { Satchel } from './satchel.js?v=3c50286c';
+import { Flashlight, TORCH_ANGLE } from './torch.js?v=3c50286c';
+import { Hands, POSES, HOLD, LIGHT, MOTION, SETTLE, LIFE, handFoley } from './hands.js?v=3c50286c';
+import { Handheld, remiliaToken } from './handheld.js?v=3c50286c';
+import { showProfile } from './profile.js?v=3c50286c';
+import { startUi2 } from './ui2.js?v=3c50286c';
+import { pictures, fileName } from './pictures.js?v=3c50286c';
 import { mountReport } from '../report.js?v=4934f950';
-import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=8a0df241';
-import { Cloud } from './cloud.js?v=8a0df241';
-import { gated, guest, kept, rnSession } from './store.js?v=8a0df241';
-import { Specs } from './specs.js?v=8a0df241';
-import { PERKS, readPerks } from './perks.js?v=8a0df241';
-import { Trip } from './trip.js?v=8a0df241';
-import { GLOVES, gloveOf, glovesHeld, GLOVE_HOLDS } from './gloves.js?v=8a0df241';
-import { Intro } from './intro.js?v=8a0df241';
-import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=8a0df241';
+import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=3c50286c';
+import { Cloud } from './cloud.js?v=3c50286c';
+import { gated, guest, kept, rnSession } from './store.js?v=3c50286c';
+import { Specs } from './specs.js?v=3c50286c';
+import { PERKS, readPerks } from './perks.js?v=3c50286c';
+import { Trip } from './trip.js?v=3c50286c';
+import { GLOVES, gloveOf, glovesHeld, GLOVE_HOLDS } from './gloves.js?v=3c50286c';
+import { Intro } from './intro.js?v=3c50286c';
+import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=3c50286c';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 const coarse = matchMedia('(pointer: coarse)').matches;
+const ui2 = params.get('ui') === '2' ? startUi2() : null;      // the second look, a prototype (ui2.js)
 const quality = { high: params.get('q') ? params.get('q') === 'high' : !(coarse || innerWidth < 900 || (navigator.hardwareConcurrency || 8) <= 4) };
 const FOG = new THREE.Color(0x8b9083);
 const SUN = new THREE.Vector3(0.35, 0.8, 0.45);
@@ -147,6 +151,14 @@ $('#set-controls').addEventListener('change', e => { settings.controls = e.targe
 $('#set-look').addEventListener('change', e => { settings.look = e.target.checked; applySettings(); });
 $('#set-asmr').addEventListener('change', e => { settings.asmr = e.target.checked; applySettings(); });
 $('#set-clean').addEventListener('change', e => { settings.clean = e.target.checked; applySettings(); });
+// where a computer puts the pictures: Downloads, or a folder chosen here (only where the browser can write to a folder)
+function showPicFolder() { $('#set-picdir').textContent = pictures.folder ? pictures.folder.name : 'downloads'; $('#set-picdir-reset').hidden = !pictures.folder; }
+if (pictures.canPickFolder) {
+  $('#set-picdir-row').hidden = false;
+  pictures.loadFolder().then(showPicFolder);
+  $('#set-picdir').addEventListener('click', () => pictures.pickFolder().then(showPicFolder, () => {}));
+  $('#set-picdir-reset').addEventListener('click', () => pictures.clearFolder().then(showPicFolder));
+}
 // --- gloves (gloves.js). Which pair he wears is a setting of this device; which pairs there are to choose from is
 // earned: the first, and one for each maze got out of. A pair not earned (a guest, a new device before its account
 // has been read) is not worn, but the choice is kept for when it is.
@@ -175,16 +187,31 @@ function cameraShot(type = 'image/jpeg') {
   post.render(scene, camera, performance.now() / 1000, hands.visible ? hands : null);
   return new Promise(done => canvas.toBlob(done, type, 0.85));
 }
-// P: the picture as the camera has it this instant (the scene and the hands, none of the display over it), copied
-// to the clipboard as an image, with the game left running: no menu comes up, nothing is paused
+// P: the picture as the camera has it this instant (the scene and the hands, none of the display over it), with the
+// game left running: no menu comes up, nothing is paused. It is always put in the journal (pictures.js); a computer
+// also gets it as a file, in Downloads or the folder chosen in settings. A phone does not: no phone browser can be
+// counted on to put it in the photos, so it is kept in the journal, which hands it to the share sheet ("Save Image")
+let shooting = false;
 function snap() {
-  const shot = cameraShot('image/png');
+  if (shooting) return; shooting = true;
+  post.render(scene, camera, performance.now() / 1000, hands.visible ? hands : null);
+  // both read off the one frame, in the same breath as it was drawn
+  const jpg = new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.92));
+  const png = coarse ? null : new Promise(done => canvas.toBlob(done, 'image/png'));
   // it is seen and heard to have been taken, clean screen or not: a blink of the picture and the shutter
   const fl = $('#shutter'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); ambience.shutter();
-  // where the browser will not give up its clipboard, the picture is saved as a file instead
-  const keep = () => shot.then(blob => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lost-in-the-moss-${Date.now()}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('picture saved to your downloads'); });
-  if (!navigator.clipboard || !window.ClipboardItem) { keep(); return; }
-  navigator.clipboard.write([new ClipboardItem({ 'image/png': shot })]).then(() => { ambience.pickup(); toast('picture copied'); }, keep);
+  const where = `maze ${state.level}` + (state.loc ? `, ${state.loc.name.toLowerCase()}` : '');
+  const at = Date.now(), name = fileName(at).replace(/\.jpg$/, '.png');
+  const toFile = png && png.then(b => pictures.toComputer(b, name));
+  const toBook = jpg.then(b => pictures.add(b, where));
+  Promise.allSettled([toBook, toFile]).then(([b, f]) => {
+    shooting = false;
+    const kept = b.status === 'fulfilled', file = f && f.status === 'fulfilled' ? f.value : null;
+    const inBook = book.found ? 'in your journal' : 'for your journal (find the book to see it)';
+    if (file) toast(file === 'downloads' ? `picture saved to your downloads${kept ? ' and ' + inBook : ''}` : `picture saved to ${file}${kept ? ' and ' + inBook : ''}`);
+    else if (kept) { ambience.pickup(); toast(`picture kept ${inBook}`); }
+    else toast('the picture could not be kept on this device');
+  });
 }
 function showNotes(on) {
   document.body.classList.toggle('notes', on);
@@ -238,6 +265,7 @@ const book = new Book($, {
   author: playerName,
   sound: { page: () => ambience.pageTurn(), sign: () => ambience.bookSign(), open: () => ambience.bookThump(true), close: () => ambience.bookThump(false) },
   onClose: from => { satchel.sync(book); returnTo(from); },
+  onSaved: r => toast(r === 'shared' ? 'picture sent' : 'picture saved to your downloads'),
 });
 // the satchel: what the player carries, in the old inventory's panel (I; the pause screen; the bag button on phones)
 const satchel = new Satchel($, {
@@ -371,6 +399,9 @@ function toggleDevice() {
 }
 handheld.onType = on => { hands.deviceUp = hands.holding('device'); if (on) player.keys.clear(); };
 handheld.onTab = dir => { handheld.nextPage(dir); ambience.pageTurn(); };
+// a page turned or a letter typed is the thumb pressing the handheld's buttons
+{ const np = handheld.nextPage.bind(handheld); handheld.nextPage = dir => { hands.press(1); return np(dir); }; }
+$('#chat-in').addEventListener('input', () => hands.press(0.6));
 handheld.onSay = () => ambience.sendChime();
 handheld.onEmpty = () => { if (coarse && hands.holding('device')) toggleDevice(); };   // on a phone an empty message puts it away
 // a cigarette out of the pack and lit, or the one in hand put out
@@ -1045,6 +1076,8 @@ async function checkPerks() {
 function showRecords() {
   const r = records.get();
   $('#who').textContent = playerName() ? `@${playerName()}` : '';
+  let rnHandle = ''; try { rnHandle = doors.handle || (cloud.tokens.find(t => t.handle) || {}).handle || ''; } catch { /* before the doors are up */ }
+  showProfile($('#rn-profile'), rnHandle);
   $('#records').textContent = (r.bestMazes ? `deepest maze ${r.bestMazes} \u00b7 longest time inside ${fmtTime(r.bestTime)}` : 'no walks yet') + ` \u00b7 bugs ${beetles.book.count()}/${beetles.book.total()}`;
 }
 // --- the gallery (gallery.js): the visitor's own pictures on the walls of one closed room
@@ -1461,12 +1494,12 @@ function frame() {
     const fov = FOV0 + tk * 5 * Math.sin(trip.clock * 0.47); if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (tk > 0 || camera.rotation.z) camera.rotation.z = tk > 0 && playing ? tk * 0.04 * Math.sin(trip.clock * 0.37) : 0; }
 
-  // the on-screen stick follows the thumb
+  // the on-screen stick: only the knob, under the thumb while it is down, fading away when it lifts
   if (playing && settings.controls && coarse) {
     const t = player.touch;
     const knob = $('#stick-knob'), stick = $('#stick');
+    stick.classList.toggle('held', t.stickId !== null);
     if (t.stickId !== null) { stick.style.left = (t.stickOrigin.x - 60) + 'px'; stick.style.top = (t.stickOrigin.y - 60) + 'px'; stick.style.bottom = 'auto'; knob.style.transform = `translate(${t.move.x * 36}px, ${t.move.y * 36}px)`; }
-    else { knob.style.transform = 'translate(0px, 0px)'; }
   }
   if (playing) {
     const c = player.cellOf();
@@ -1488,4 +1521,4 @@ cloud.start().finally(() => checkPerks());
 frame();
 
 // debug handle
-window.MM = { get intro() { return intro; }, playIntro, wakeUp, lids, Intro, looksGreen, trip, eatShroom, flickLighter, checkShroom, frame, state, player, world, scene, renderer, newLevel, setMode, post, quality, particles, sun, hemi, shoots, governor, textures, models, book, finds, ambience, tapped, foundFind, openBook, satchel, openSatchel, torch, toggleTorch, canopy, body, hands, handheld, toggleSmoke, toggleDevice, toggleRazor, POSES, HOLD, LIGHT, MOTION, snap, cameraShot, cloud, gallery, enterGallery, beetles, showBug, caughtBug, specs, toggleSpecs, perks, checkPerks, continueWalk, replay, saveWalk, readWalk, nextGloves, GLOVES, settings, doors, guest };
+window.MM = { get intro() { return intro; }, playIntro, wakeUp, lids, Intro, looksGreen, trip, eatShroom, flickLighter, checkShroom, frame, state, player, world, scene, renderer, newLevel, setMode, post, quality, particles, sun, hemi, shoots, governor, textures, models, book, finds, ambience, tapped, foundFind, openBook, satchel, openSatchel, torch, toggleTorch, canopy, body, hands, handheld, toggleSmoke, toggleDevice, toggleRazor, POSES, HOLD, LIGHT, MOTION, SETTLE, LIFE, snap, cameraShot, cloud, gallery, enterGallery, beetles, showBug, caughtBug, specs, toggleSpecs, perks, checkPerks, continueWalk, replay, saveWalk, readWalk, nextGloves, GLOVES, settings, doors, guest };

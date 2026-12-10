@@ -14,10 +14,10 @@
 // where they are shrunk to nothing. The rebuild runs a few milliseconds per
 // frame into a second buffer and is swapped in when complete.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { canvasTexture, dispFast } from './geometry.js?v=3c50286c';
-import { mulberry32 } from './maze.js?v=3c50286c';
-import { GLSL_SWAY, wind } from './wind.js?v=3c50286c';
-import { FACE_MARKS, FACE_GLSL } from './materials.js?v=3c50286c';
+import { canvasTexture, dispFast } from './geometry.js?v=371513c5';
+import { mulberry32 } from './maze.js?v=371513c5';
+import { GLSL_SWAY, wind } from './wind.js?v=371513c5';
+import { FACE_MARKS, FACE_GLSL, CUT_MARKS, CUT_GLSL_PLAIN } from './materials.js?v=371513c5';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const REACH_RIM = 1.2;   // metres over which a shoot shrinks to nothing at the lobe's edge
@@ -119,13 +119,13 @@ export class Shoots {
     this.radius = this.fullReach;   // the far limit, for anything that only wants one number
     this.atlas = shootAtlas();
     const mat = this.mat = new THREE.MeshStandardMaterial({ map: this.atlas, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, color: 0xffffff, emissive: 0x1a2810, emissiveIntensity: 0.5 });
-    const u = { uWind: { value: wind.vec }, uWindTime: { value: 0 }, uPlayer: { value: new THREE.Vector3() }, uView: { value: new THREE.Vector2(0, -1) }, uReach: { value: new THREE.Vector2(this.back, this.reach) }, uFaceP: FACE_MARKS.uFaceP, uFaceN: FACE_MARKS.uFaceN, uFaceTex: FACE_MARKS.uFaceTex, uFaceShow: FACE_MARKS.uFaceShow, uFaceDeep: FACE_MARKS.uFaceDeep, uFaceBare: FACE_MARKS.uFaceBare };
+    const u = { uWind: { value: wind.vec }, uWindTime: { value: 0 }, uPlayer: { value: new THREE.Vector3() }, uView: { value: new THREE.Vector2(0, -1) }, uReach: { value: new THREE.Vector2(this.back, this.reach) }, uFaceP: FACE_MARKS.uFaceP, uFaceN: FACE_MARKS.uFaceN, uFaceTex: FACE_MARKS.uFaceTex, uFaceShow: FACE_MARKS.uFaceShow, uFaceDeep: FACE_MARKS.uFaceDeep, uFaceBare: FACE_MARKS.uFaceBare, uCutA: CUT_MARKS.uCutA, uCutB: CUT_MARKS.uCutB, uCutN: CUT_MARKS.uCutN };
     mat.userData.windUniforms = u;
     this.uniforms = u;
     mat.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, u);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\n${GLSL_SWAY}\nattribute float ivar; attribute float iborn; uniform vec3 uPlayer; uniform vec2 uView; uniform vec2 uReach; varying float vTip; varying float vFace;\n${FACE_GLSL}`)
+        .replace('#include <common>', `#include <common>\n${GLSL_SWAY}\nattribute float ivar; attribute float iborn; uniform vec3 uPlayer; uniform vec2 uView; uniform vec2 uReach; varying float vTip; varying float vFace;\n${FACE_GLSL}\n${CUT_GLSL_PLAIN}`)
         .replace('#include <uv_vertex>', `#include <uv_vertex>\n vMapUv.x = (vMapUv.x + ivar) * 0.125; vTip = uv.y;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           {
@@ -138,6 +138,7 @@ export class Shoots {
             vec3 fN; vec4 fh = faceHead(ip, fN); vFace = fh.b * fh.a;
             transformed *= 1.0 - fh.a * max(smoothstep(0.3, 0.6, fh.g) * (1.0 - smoothstep(0.12, 0.4, fh.b)), smoothstep(0.55, 0.85, fh.b));   // none in the hollows either: only on their lips
             transformed *= 1.0 + 0.5 * fh.a * smoothstep(0.4, 0.7, fh.r);   // and his hair stands thicker than the moss around it
+            transformed *= 1.0 - cutAt(ip, vec3(0.0)).x;   // and none where he has cut the moss away or ground a cigarette out (marks.js)
             vec2 dv = ip.xz - uPlayer.xz;
             float dd = length(dv);
             float cs = dd > 0.001 ? dot(dv, uView) / dd : 1.0;

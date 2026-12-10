@@ -7,14 +7,14 @@
 // here is a single instanced mesh or two, placed through the walkability guard,
 // standing on world.floorY, and animated for a few instances a frame at most.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { canvasTexture, lumpGeometry, withAO, disp } from './geometry.js?v=3c50286c';
-import { WALL } from './maze.js?v=3c50286c';
-import { noise3 } from './noise.js?v=3c50286c';
-import { makeCardMaterial } from './wind.js?v=3c50286c';
-import { surfaceAt } from './props.js?v=3c50286c';
-import { FINDS } from './finds.js?v=3c50286c';
-import { buildAnimal, updateAnimal } from './animals.js?v=3c50286c';
-import { buildCast, updateCast } from './cast.js?v=3c50286c';
+import { canvasTexture, lumpGeometry, withAO, disp } from './geometry.js?v=371513c5';
+import { WALL } from './maze.js?v=371513c5';
+import { noise3 } from './noise.js?v=371513c5';
+import { makeCardMaterial } from './wind.js?v=371513c5';
+import { surfaceAt } from './props.js?v=371513c5';
+import { FINDS } from './finds.js?v=371513c5';
+import { buildAnimal, updateAnimal } from './animals.js?v=371513c5';
+import { buildCast, updateCast } from './cast.js?v=371513c5';
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), E = new THREE.Euler();
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -466,7 +466,7 @@ function razorModel(src) {
   };
 }
 
-// the SmertGlasses, set down on their rims with the arms open: clout goggles. A thick rounded oval frame in frosted
+// the RemiVision, set down on their rims with the arms open: clout goggles. A thick rounded oval frame in frosted
 // see-through lime, two smoke-grey oval lenses, a short thick bridge, wide flat temples of the same plastic with a
 // small clear hinge block at each corner; in one lens the small green light of the feed
 function glassesModel(world, rng) {
@@ -666,7 +666,7 @@ export function buildWhimsy(ctx, kit) {
   if (ctx.wantTorch) out.torch = buildPickup(ctx, kit, torchModel);
   // --- a pack of cigarettes, from the third maze on, whenever he has none
   if (ctx.wantCigs && ctx.cigPack) out.cigs = buildPickup(ctx, kit, packModel(ctx.cigPack, ctx.cigLighter));
-  // --- the SmertGlasses, in the Williamson Tunnels until they are found
+  // --- the RemiVision, in the Williamson Tunnels until they are found
   if (ctx.wantSpecs) out.specs = buildPickup(ctx, kit, glassesModel);
   // --- the barber's razor, from the fourth maze on until it is found
   if (ctx.wantRazor && ctx.razor) out.razor = buildPickup(ctx, kit, razorModel(ctx.razor));

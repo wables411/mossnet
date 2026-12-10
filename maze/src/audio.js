@@ -9,7 +9,7 @@
 
 // The close layer over all this (sound placed in space round the head, the hands, touch, stillness, the one
 // scale of each place) is asmr.js, which adds its methods to the class below.
-import { installAsmr } from './asmr.js?v=3c50286c';
+import { installAsmr } from './asmr.js?v=371513c5';
 
 // field recordings (CC0 / public domain, see README): beds that loop, and calls
 const CLIPS = {
@@ -98,8 +98,9 @@ export class Ambience {
     if (o.len) s.stop(t + o.len + 0.02);
     return true;
   }
-  // the mushroom (trip.js): an echo on everything and a low hum under it, by how strong it is
-  setTrip(k) {
+  // the mushroom (trip.js): an echo on everything and a low hum under it, by how strong it is. way (-1..1, main.js
+  // wayShown): turned toward the way out a warm open chord swells and shimmers; turned from it, a low rough grind
+  setTrip(k, way = 0) {
     if (!this.started) return;
     const ctx = this.ctx, now = ctx.currentTime;
     if (!this.tripFx) {
@@ -112,13 +113,30 @@ export class Ambience {
       const hum = ctx.createGain(); hum.gain.value = 0; hum.connect(this.limiter);
       const oscs = [55, 82.6, 110.4].map(f => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(hum); o.start(); return o; });
       const lfo = ctx.createOscillator(); lfo.frequency.value = 0.13; const lg = ctx.createGain(); lg.gain.value = 0.1; lfo.connect(lg); lg.connect(fb.gain); lfo.start();      // the echo swells and thins
-      this.tripFx = { send, dl, hum, oscs, lfo };
+      // the light: an open major chord, each voice a pair a little apart so it beats slowly, through a soft top
+      const glory = ctx.createGain(); glory.gain.value = 0;
+      const gf = ctx.createBiquadFilter(); gf.type = 'lowpass'; gf.frequency.value = 2400; gf.Q.value = 0.3;
+      glory.connect(gf); gf.connect(this.limiter); gf.connect(send);
+      for (const f of [220, 277.18, 329.63, 440, 554.37, 659.25]) for (const d of [-1.2, 1.2]) { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f + d * (f / 440); const g = ctx.createGain(); g.gain.value = f > 400 ? 0.11 : 0.16; o.connect(g); g.connect(glory); o.start(); oscs.push(o); }
+      // the way down: two low saws grinding against each other, a rumble of filtered noise, a slow throb
+      const pit = ctx.createGain(); pit.gain.value = 0;
+      const pf = ctx.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 220; pf.Q.value = 2.5;
+      pit.connect(pf); pf.connect(this.limiter);
+      for (const f of [36.7, 38.1, 55.2]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const g = ctx.createGain(); g.gain.value = f > 50 ? 0.25 : 0.5; o.connect(g); g.connect(pit); o.start(); oscs.push(o); }
+      const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), nd = nb.getChannelData(0); let br = 0;
+      for (let i = 0; i < nd.length; i++) { br = (br + 0.02 * (Math.random() * 2 - 1)) / 1.02; nd[i] = br * 3.5; }
+      const rumble = ctx.createBufferSource(); rumble.buffer = nb; rumble.loop = true; const rg = ctx.createGain(); rg.gain.value = 0.9; rumble.connect(rg); rg.connect(pit); rumble.start(); oscs.push(rumble);
+      const throb = ctx.createOscillator(); throb.frequency.value = 0.95; const tg = ctx.createGain(); tg.gain.value = 140; throb.connect(tg); tg.connect(pf.frequency); throb.start(); oscs.push(throb);
+      this.tripFx = { send, dl, hum, oscs, lfo, glory, pit };
     }
     const f = this.tripFx;
     f.send.gain.setTargetAtTime(0.55 * k, now, 0.4);
     f.hum.gain.setTargetAtTime(this.muted ? 0 : 0.035 * k, now, 0.6);
+    const up = Math.max(0, Math.min(1, (way - 0.1) / 0.8)), down = Math.max(0, Math.min(1, (-way + 0.2) / 0.9));
+    f.glory.gain.setTargetAtTime(this.muted ? 0 : 0.022 * k * up * up, now, 0.5);
+    f.pit.gain.setTargetAtTime(this.muted ? 0 : 0.05 * k * down, now, 0.5);
     f.dl.delayTime.setTargetAtTime(0.41 + 0.12 * k * Math.sin(now * 0.17), now, 0.8);
-    if (k <= 0.001 && f.send.gain.value < 0.002) { f.oscs.forEach(o => o.stop()); f.lfo.stop(); f.send.disconnect(); f.hum.disconnect(); this.tripFx = null; }
+    if (k <= 0.001 && f.send.gain.value < 0.002) { f.oscs.forEach(o => o.stop()); f.lfo.stop(); f.send.disconnect(); f.hum.disconnect(); f.glory.disconnect(); f.pit.disconnect(); this.tripFx = null; }
   }
 
   // a looping bed through a gain, started silent

@@ -36,6 +36,8 @@ export class Post {
         // the hand torch's beam through the fog: strength, its direction in view space, the cone's cosine, the view's tangents, the fog
         // the mushroom (trip.js): how strong, its own clock, and the picture before this one for the trails
         uTrip: { value: 0 }, uTripT: { value: 0 }, uTrail: { value: 0 }, tPrev: { value: null },
+        // the way out, as the mushroom shows it (main.js wayShown): how nearly he faces it, -1..1, and where it lies across the picture
+        uWay: { value: 0 }, uWayX: { value: 0 },
         uTorch: { value: 0 }, uTorchPos: { value: new THREE.Vector3() }, uTorchDir: { value: new THREE.Vector3(0, 0, -1) }, uTorchCos: { value: 0.9 }, uTan: { value: new THREE.Vector2(1, 1) }, uFogDensity: { value: 0.08 },
       },
       vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -45,6 +47,7 @@ export class Post {
         uniform float uNear, uFar, uFocus, uAperture, uMaxBlur, uTime, uFlash, uImpact, uBlur, uGrain, uVignette, uExposure, uNight, uTilt;
         uniform vec2 uRes, uOut;
         uniform float uTrip, uTripT, uTrail; uniform sampler2D tPrev;
+        uniform float uWay, uWayX;
         uniform float uTorch, uTorchCos, uFogDensity; uniform vec3 uTorchDir, uTorchPos; uniform vec2 uTan;
         #define TAPS ${quality.high ? 16 : 8}
         #define BEAM ${quality.high ? 12 : 6}
@@ -60,6 +63,7 @@ export class Post {
         // the tilt-shift band: sharp across the middle (a little below centre, where the path is), soft above and below
         float tilt(vec2 uv) { float y = abs(uv.y - 0.47); return uTilt * smoothstep(0.13, 0.5, y); }
         float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+        float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
         vec3 fetch(vec2 uv) { return texture2D(tDiffuse, uv).rgb; }
         // the hands and what they hold mark themselves in the picture's alpha (hands.js): they are the one thing
         // the lens never throws out of focus, as a first-person game shows them
@@ -96,6 +100,17 @@ export class Post {
         void main() {
           vec2 uv = vUv;
           float tr = uTrip, tt = uTripT, trR = 0.0, trA = 0.0;
+          // the way out: turned toward it, heaven; turned from it, hell. Whichever part of the picture lies toward
+          // the way has more of the light in it, so a glance round shows which way it is even before turning
+          float toward = 1.0 - smoothstep(0.0, 1.5, abs(vUv.x * 2.0 - 1.0 - uWayX));
+          float good = clamp(0.5 + 0.5 * uWay, 0.0, 1.0);
+          float heaven = tr * clamp(smoothstep(0.55, 0.95, good) * (0.6 + 0.4 * toward) + 0.4 * toward * (1.0 - smoothstep(1.0, 1.6, abs(uWayX))), 0.0, 1.0);
+          float hell = tr * smoothstep(0.6, 0.1, good) * (1.0 - 0.7 * toward);
+          if (hell > 0.001) {
+            // heat: the air wavers upward, more toward the bottom of the picture where the fire is
+            float hz = hell * (0.4 + 0.6 * smoothstep(0.7, 0.0, uv.y));
+            uv += hz * vec2(0.004 * sin(uv.y * 47.0 - tt * 7.0 + 3.0 * vn2(uv * 9.0 + tt)), 0.006 * (vn2(vec2(uv.x * 14.0, uv.y * 6.0 - tt * 2.4)) - 0.5));
+          }
           if (tr > 0.001) {
             // the mushroom: the view breathes in and out, rings pass outward through it, every surface flows a
             // little as if under water, the edges of sight turn slowly, and what is near swells more than what is far
@@ -168,11 +183,51 @@ export class Post {
             // trails: what was bright a moment ago is still there, sliding outward and turning colour as it fades
             if (uTrail > 0.001) {
               vec3 prev = texture2D(tPrev, 0.5 + (vUv - 0.5) * (1.0 - 0.007 * tr)).rgb;
-              col = max(col, hueRot(prev, 0.07) * (0.84 + 0.09 * tr) * uTrail);
+              col = max(col, hueRot(prev, 0.07) * (0.84 + 0.09 * tr) * uTrail * (1.0 - max(hell, heaven)));   // (none where the way is shown: its fire and its light would feed on themselves)
             }
           }
+          // the way (main.js wayShown), laid over last so the trails do not carry it round the colour wheel
+          if (tr > 0.001) {
+              if (hell > 0.001) {
+                // the way down: the colour bleeds into red and the dark goes black, fire licks up from the bottom of
+                // the picture, embers rise through it, and the edges close in with a slow heartbeat
+                float lh = dot(col, vec3(0.2126, 0.7152, 0.0722));
+                vec3 hc = pow(vec3(lh * 1.45, lh * 0.24, lh * 0.08), vec3(1.55));
+                float fn = vn2(vec2(vUv.x * 11.0, vUv.y * 7.0 - tt * 2.8)) * 0.6 + vn2(vec2(vUv.x * 26.0, vUv.y * 15.0 - tt * 4.4)) * 0.4;
+                float tongue = fn * fn * 1.6;   // tongues: the noise squared, so the flame is mostly dark with bright licks
+                float flame = smoothstep(0.34, 0.0, vUv.y + 0.5 * (0.55 - tongue) - 0.05 * sin(tt * 1.3 + vUv.x * 5.0));
+                vec3 fire = mix(vec3(0.38, 0.01, 0.0), vec3(1.0, 0.14, 0.01), flame * flame) * flame * flame;
+                vec2 eg = vec2(vUv.x * 30.0 + 0.6 * sin(vUv.y * 9.0 + tt), vUv.y * 17.0 - tt * 1.9);
+                vec2 ec = floor(eg); float eh = hash(ec + 3.1);
+                vec2 ef = fract(eg) - vec2(0.25 + 0.5 * eh, 0.25 + 0.5 * fract(eh * 13.7));
+                float ember = smoothstep(0.09, 0.0, length(ef * vec2(1.0, 1.7))) * step(0.84, eh) * (0.6 + 0.4 * sin(tt * 6.0 + eh * 50.0));
+                vec3 down = hc * (1.0 - 0.5 * flame) + fire * 0.85 + vec3(1.0, 0.45, 0.12) * ember * 1.4;
+                col = mix(col, down, clamp(hell * 1.3, 0.0, 1.0));
+                float beat = pow(abs(sin(tt * 1.9)), 14.0);
+                col *= 1.0 - hell * (0.5 + 0.3 * beat) * smoothstep(0.08, 0.75, trR * trR * 2.2);
+              }
+              if (heaven > 0.001) {
+                // the way out: warm golden light pours from where it leads, in slow turning rays through a soft glow;
+                // the bright things spill over, and glitter drifts and twinkles in every colour
+                vec2 src = vec2(0.5 + 0.5 * clamp(uWayX, -1.3, 1.3), 0.56);
+                vec2 dv = vUv - src; dv.x *= uRes.x / uRes.y;
+                float ra = atan(dv.y, dv.x), rr = length(dv);
+                float rays = pow(0.5 + 0.5 * sin(ra * 13.0 + tt * 0.5 + 2.0 * sin(ra * 3.0 - tt * 0.27)), 3.0) * exp(-rr * 2.0);
+                float halo = exp(-rr * rr * 6.0);
+                vec3 gold = vec3(1.0, 0.85, 0.55);
+                float lg = dot(col, vec3(0.2126, 0.7152, 0.0722));
+                col = mix(col, max(mix(vec3(lg), col, 1.3), 0.0) * vec3(1.12, 1.04, 0.9) + 0.04, heaven);
+                col += gold * (rays * 0.42 + halo * 0.3) * heaven;
+                col += max(col - 0.55, 0.0) * 0.9 * heaven * gold;
+                vec2 sg = vec2(vUv.x * 24.0, vUv.y * 15.0 + tt * 0.3); vec2 sc = floor(sg); float sh = hash(sc + 7.7);
+                vec2 sf = fract(sg) - vec2(0.25 + 0.5 * sh, 0.25 + 0.5 * fract(sh * 9.3));
+                float star = smoothstep(0.07, 0.0, length(sf)) * step(0.86, sh) * pow(0.5 + 0.5 * sin(tt * 2.4 + sh * 60.0), 2.0);
+                star += smoothstep(0.012, 0.0, abs(sf.x) * abs(sf.y) * 40.0) * step(0.86, sh) * 0.4 * smoothstep(0.25, 0.0, length(sf));
+                col += (0.55 + 0.45 * cos(6.2831 * (vec3(0.0, 0.33, 0.67) + sh * 3.0 + tt * 0.08))) * star * heaven;
+              }
+          }
           // vignette and grain after the curve
-          col *= 1.0 - uVignette * smoothstep(0.15, 0.85, r2 * 2.2);
+          col *= 1.0 - uVignette * (1.0 - 0.7 * heaven) * smoothstep(0.15, 0.85, r2 * 2.2);
           float g = hash(vUv * uOut + fract(uTime) * 1000.0) - 0.5;      // (the grain is the screen's own, a pixel of it to a pixel of the screen)
           col += g * uGrain * (1.1 - lum);
           gl_FragColor = vec4(col, 1.0);
@@ -188,7 +243,7 @@ export class Post {
     // a tap's focus pull: while it holds, the lens opens up (what was tapped stays sharp, what is nearer or farther
     // goes soft) and the tilt-shift's soft top and bottom are let go, so the tapped thing is sharp wherever it sits
     this.pull = 0; this.rack = 0;
-    this.trip = 0; this.tripT = 0; this.fbA = null; this.fbB = null;
+    this.trip = 0; this.tripT = 0; this.way = 0; this.wayX = 0; this.fbA = null; this.fbB = null;
     this.copy = new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader: this.mat.vertexShader, fragmentShader: /* glsl */`varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0);
           #include <colorspace_fragment>
         }`, depthTest: false, depthWrite: false });
@@ -273,7 +328,7 @@ export class Post {
       r.autoClear = false; const was = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = true; r.render(over.scene, over.cam); r.shadowMap.needsUpdate = was; r.autoClear = true;
       for (let i = 0; i < 16; i++) e[i] = keep[i];
     }
-    u.uTrip.value = this.trip; u.uTripT.value = this.tripT;
+    u.uTrip.value = this.trip; u.uTripT.value = this.tripT; u.uWay.value = this.way; u.uWayX.value = this.wayX;
     if (this.trip > 0.001) {
       // the trails need the picture before this one: the finished picture is kept, and the next is drawn over it
       const fresh = !this.fbA;

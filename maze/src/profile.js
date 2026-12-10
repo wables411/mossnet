@@ -27,7 +27,18 @@ function statsOf(u) {
   return out;
 }
 
-let shown = '';      // the handle the card was last drawn for
+// RemiliaNET gives the picture as a path on its own site (/imgproxy/…), sometimes as a whole address: either way it
+// is only ever asked of pfp.remilia.net, the one picture host the page's policy lets in
+function pfpSrc(p) {
+  if (!p || typeof p !== 'string') return '';
+  try {
+    const url = new URL(p, 'https://pfp.remilia.net');
+    if (url.hostname === 'www.remilia.net' || url.hostname === 'remilia.net') url.hostname = 'pfp.remilia.net';
+    return url.protocol === 'https:' && url.hostname === 'pfp.remilia.net' ? url.href : '';
+  } catch { return ''; }
+}
+
+let shown = '';    // the handle the card was last drawn for
 export async function showProfile(el, handle) {
   if (!el) return;
   if (!handle) { shown = ''; el.hidden = true; el.replaceChildren(); document.body.classList.remove('has-profile'); return; }
@@ -38,10 +49,11 @@ export async function showProfile(el, handle) {
   if (shown !== handle) return;      // signed out or changed while it was asked
   const card = document.createElement('div'); card.className = 'rn-card';
   const pic = document.createElement('div'); pic.className = 'rn-pfp';
-  if (u.pfpUrl && /^https:\/\/pfp\.remilia\.net\//.test(u.pfpUrl)) {
+  const src = pfpSrc(u.pfpUrl);
+  if (src) {
     const img = new Image(); img.alt = ''; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
     img.onerror = () => img.remove();
-    img.src = u.pfpUrl; pic.append(img);
+    img.src = src; pic.append(img);
   }
   const text = document.createElement('div'); text.className = 'rn-text';
   const name = document.createElement('div'); name.className = 'rn-name'; name.textContent = u.displayName || u.username || handle;

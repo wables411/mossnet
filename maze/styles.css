@@ -396,7 +396,7 @@ body.nohud #hud > #bag-btn { display: flex !important; opacity: 0.4; }
 /* a collection's gift in the satchel: a green pip in the slot's corner */
 #sat .slot .perk { position: absolute; right: 2px; top: 2px; width: 4px; height: 4px; background: #2fe04a; box-shadow: 1px 1px 0 #000; pointer-events: none; }
 
-/* --- the SmertGlasses, worn. The rim: the frames at the edge of sight, dark and out of focus, heavier at the top
+/* --- the RemiVision, worn. The rim: the frames at the edge of sight, dark and out of focus, heavier at the top
    corners and the bridge. The feed: pale green light in the right lens, lines rising and fading as they go. */
 #specs { position: fixed; inset: 0; display: none; pointer-events: none; overflow: hidden; }
 body.specs[data-mode="playing"] #specs, body.specs[data-mode="found"] #specs, body.specs[data-mode="ask"] #specs { display: block; }
@@ -416,7 +416,7 @@ body.specs[data-mode="playing"] #specs, body.specs[data-mode="found"] #specs, bo
 .specs-line b { font-weight: 400; color: #e9fff0; }
 @keyframes specs-line { from { opacity: 0; transform: translateY(1.2em); } to { opacity: 1; transform: none; } }
 @media (pointer: coarse) { .specs-feed { top: 30%; width: min(40vw, 300px); height: 34%; } }
-@media (pointer: coarse) and (orientation: portrait) { .specs-feed { right: 110px; top: 16%; width: 52vw; height: 26%; } }
+@media (pointer: coarse) and (orientation: portrait) { .specs-feed { right: 110px; top: 16%; width: 52vw; height: 26%; } .specs-head { letter-spacing: 0.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 /* the game's name on the start screen: RadMoss over Lost in The Moss */
 .lcd-screen h1 .lcd-over { display: block; font-size: 0.5em; letter-spacing: 0.14em; color: var(--ink2); margin-bottom: 4px; }
 /* gloves in the satchel: a pair he has can be put on; the worn pair has a gold pip */
@@ -445,7 +445,7 @@ body.fresh #hud-hint { display: none; }
 body.has-profile #who { display: none; }
 @media (max-width: 420px) { .rn-stats { font-size: 14px; gap: 0 8px; } .rn-text { padding: 4px 8px 5px; } }
 
-/* ===== the second look (?ui=2, ui2.js): nothing over the picture but a line of the SmertGlasses' green readout at
+/* ===== the second look (?ui=2, ui2.js): nothing over the picture but a line of the RemiVision's green readout at
    the top left and a message log at the bottom left. The menus lose their panels: words straight over the place. */
 body.ui2 { --lens: #a0ffbe; --lens-dim: rgba(160, 255, 190, 0.55); --say: #f3e9b8; --item: #79f2ff; --warm: #ffcf4a; }
 body.ui2 #hud > .rec, body.ui2 #hud-level, body.ui2 #hud-place, body.ui2 #hud-weather, body.ui2 #hud-moss, body.ui2 #hud-hint, body.ui2 #toast { display: none !important; }

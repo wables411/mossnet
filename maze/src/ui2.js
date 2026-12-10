@@ -1,9 +1,9 @@
 // The second look (?ui=2, a prototype): almost nothing over the picture. What the HUD knows is one line of the
-// SmertGlasses' green readout at the top left; what happens (a find, a pick-up, a moss named, a hint) is written
+// RemiVision's green readout at the top left; what happens (a find, a pick-up, a moss named, a hint) is written
 // into a message log at the bottom left, a line at a time, each fading on its own, the way old MMOs report
 // the world to you. The usual HUD elements stay in the page and are still written by main.js; this only reads
 // them, so switching back costs nothing.
-import { setSatchelLook } from './satchel.js?v=3c50286c';
+import { setSatchelLook } from './satchel.js?v=371513c5';
 
 export function startUi2() {
   document.body.classList.add('ui2');

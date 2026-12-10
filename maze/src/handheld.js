@@ -55,7 +55,7 @@ export class Handheld {
     this.messages = demo ? DEMO.map(([who, text], i) => ({ id: i, who, text })) : [];
     this.status = demo ? '' : 'connecting';
     this.page = 'chat'; this.rows = {}; this.loading = {}; this.scroll = 0;
-    this.live = false;      // read the chat although the device is away: the SmertGlasses show it (specs.js)
+    this.live = false;      // read the chat although the device is away: the RemiVision show it (specs.js)
     this.onFeed = null;     // (messages, status) => after every read of the chat
     this.out = false; this.typing = false; this.timer = 0; this.blink = 0; this.note = ''; this.noteT = 0; this.sending = false;
     if (input) {

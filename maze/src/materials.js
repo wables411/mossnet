@@ -165,6 +165,51 @@ export const FACE_MARKS = {
   uFaceTex: { value: faceTex },                                                            // his head: what the wall is made of at each point of it
 };
 
+// The marks he leaves (marks.js): a razor's cut, which strips the moss off in a ragged strip down to what is under
+// it, and the scorch where a cigarette was ground out. Every mossy surface and the shoots share the one list.
+// A: one end (xyz) and half the width (w; 0 is no mark). B: the other end (a scorch has both ends in one place) and
+// the kind (w: 0 a cut, 1 a scorch). N: which way the surface it was made on faces.
+export const CUT_MAX = 24;
+export const CUT_MARKS = {
+  uCutA: { value: Array.from({ length: CUT_MAX }, () => new THREE.Vector4()) },
+  uCutB: { value: Array.from({ length: CUT_MAX }, () => new THREE.Vector4()) },
+  uCutN: { value: Array.from({ length: CUT_MAX }, () => new THREE.Vector3(0, 1, 0)) },
+};
+// (the shoots have no noise to rag the edges with, and need none: they only shrink away in the cut)
+const CUT_LOOP = (ragged) => /* glsl */`
+          vec3 r = vec3(0.0);
+          for (int i = 0; i < ${CUT_MAX}; i++) {
+            float hw = uCutA[i].w;
+            if (hw <= 0.0) continue;
+            vec3 a = uCutA[i].xyz, ab = uCutB[i].xyz - a, d = wp - a;
+            if (dot(d, d) > 0.5) continue;                                  // (nearly every pixel is nowhere near any)
+            vec3 N = uCutN[i];
+            float dep = dot(d, N);
+            if (abs(dep) > 0.17) continue;
+            float face = dot(n, n) < 0.25 ? 1.0 : smoothstep(0.1, 0.5, dot(n, N));
+            if (face <= 0.0) continue;
+            float L2 = dot(ab, ab);
+            float t = L2 > 1e-6 ? clamp(dot(d, ab) / L2, 0.0, 1.0) : 0.0;
+            vec3 q = d - ab * t; q -= N * dot(q, N);
+            float burn = uCutB[i].w;
+            float w = hw * (burn > 0.5 ? 1.0 : 0.3 + 0.7 * sqrt(sin(3.14159 * t)));     // a cut runs out to a point at each end
+            float dist = length(q)${ragged ? ' + ((vnoise(wp * 47.0) - 0.5) * 0.55 + (vnoise(wp * 13.0) - 0.5) * 0.7) * w' : ''};
+            float bare = (1.0 - smoothstep(w * 0.55, w * 1.05, dist)) * face * (1.0 - smoothstep(0.09, 0.17, abs(dep)));
+            float core = (1.0 - smoothstep(w * 0.1, w * 0.5, length(q))) * face * (1.0 - burn);
+            r.x = max(r.x, bare); r.y = max(r.y, core); r.z = max(r.z, bare * burn);
+          }
+          return r;`;
+export const CUT_GLSL = /* glsl */`
+        uniform vec4 uCutA[${CUT_MAX}]; uniform vec4 uCutB[${CUT_MAX}]; uniform vec3 uCutN[${CUT_MAX}];
+        // at a point of the world on a surface facing n: x how bare (the moss gone), y how near the score down a cut's
+        // middle, z how scorched
+        vec3 cutAt(vec3 wp, vec3 n) {${CUT_LOOP(true)}
+        }`;
+export const CUT_GLSL_PLAIN = /* glsl */`
+        uniform vec4 uCutA[${CUT_MAX}]; uniform vec4 uCutB[${CUT_MAX}]; uniform vec3 uCutN[${CUT_MAX}];
+        vec3 cutAt(vec3 wp, vec3 n) {${CUT_LOOP(false)}
+        }`;
+
 export const FACE_GLSL = /* glsl */`
         uniform vec4 uFaceP[2]; uniform vec3 uFaceN[2]; uniform sampler2D uFaceTex; uniform float uFaceShow; uniform vec2 uFaceDeep; uniform vec3 uFaceBare;
         // (how his map is read: a shader that wants to skip all of this where he is not says which level of it to read, FACE_TEX)
@@ -228,6 +273,7 @@ export function makeMossMaterial(o) {
     uNight: { value: o.night || 0 },
     uDrape: { value: o.drape || 0 },
     uFaceP: FACE_MARKS.uFaceP, uFaceN: FACE_MARKS.uFaceN, uFaceTex: FACE_MARKS.uFaceTex, uFaceShow: FACE_MARKS.uFaceShow, uFaceDeep: FACE_MARKS.uFaceDeep, uFaceBare: FACE_MARKS.uFaceBare,
+    uCutA: CUT_MARKS.uCutA, uCutB: CUT_MARKS.uCutB, uCutN: CUT_MARKS.uCutN,
     uDapple: { value: 1 },        // 1: the painted sun-through-leaves pattern; 0: real leaf shadows fall instead (shadow.js)
   };
   mat.userData.uniforms = u;
@@ -331,6 +377,7 @@ export function makeMossMaterial(o) {
         uniform float uCover, uScale, uMossScale, uHeight, uTime, uFuzzHeight, uMud;
         uniform vec3 uMossTint, uBaseTint, uSunDir;
         ${GLSL_COMMON}
+        ${CUT_GLSL}
         // the moss cover, given way to him: grown where his hair and eyes are, bare where his face is. The edges
         // are ragged by noise, as any moss edge is, so the shape is the place's own and not a cut-out
         // He is grown, not cut: his outline wanders as growth does (the place he is read from is pushed about by
@@ -338,6 +385,7 @@ export function makeMossMaterial(o) {
         // (wear: 0 where he is lost; his eyes are the last thing to go)
         vec3 faceWarp(vec3 wp) { return wp + (vec3(vnoise(wp * 2.3), vnoise(wp * 2.3 + 17.0), vnoise(wp * 2.3 + 41.0)) - 0.5) * 0.09; }
         float faceWear(vec3 wp, float ink) { float e = smoothstep(0.2, 0.42, vnoise(wp * 1.7 + 9.0)); return mix(0.55 + 0.45 * e, 0.93 + 0.07 * e, ink); }   // (lost too far and he is not found at all)
+        vec3 mmCut = vec3(0.0);   // (set once per pixel: what a mark has done here, cutAt)
         bool mmFace = false;      // (set once per pixel: is one of his heads near enough to matter here)
         float faceCover(float mask, vec3 wp, vec3 n) {
           if (!mmFace) return mask;
@@ -440,6 +488,7 @@ export function makeMossMaterial(o) {
           }
           mask = mossMask(vWPos, vLow.x, bARH.b, uCover, gN, uSunDir);
           mask = faceCover(mask, vWPos, gN);
+          mmCut = cutAt(vWPos, gN); mask *= 1.0 - mmCut.x;      // a mark he made: the moss is gone there
           baseNormalW = normalize(gN + baseNormalW * 1.2);
           mossNormalW = normalize(gN + mossNormalW * 1.6);
         #else
@@ -505,6 +554,7 @@ export function makeMossMaterial(o) {
             mask *= 1.0 - 0.9 * capness;   // a cut end is bare wood
           #endif
           mask = faceCover(mask, vWPos, gN);
+          mmCut = cutAt(vWPos, gN); mask *= 1.0 - mmCut.x;      // a mark he made: the moss is gone there
           #ifdef FUZZ
           // The pile. A layer of it is thrown away at most pixels (no strand reaches that high there), so that is
           // decided first, from the least that decides it, and only a strand that is really there is looked up at
@@ -636,6 +686,19 @@ export function makeMossMaterial(o) {
         mCol *= 1.0 - 0.25 * edge;
 
         mmAlbedo = mix(bCol, mCol, mask);
+        if (mmCut.x > 0.0) {
+          // fresh: what was under the moss is damp and darker than weathered ground, a dark score runs down a cut's
+          // middle where the blade went in, its edges are torn moss gone pale at the stems, and a scorch is charred
+          float lip = smoothstep(0.0, 0.35, mmCut.x) * (1.0 - smoothstep(0.35, 0.8, mmCut.x));
+          // scraped clean, the stone or wood is paler than its weathered face round it: that is what is seen from down
+          // the corridor (the score is what is seen close to). On pale stone it is the other way: the cut is damp and dark
+          float la = dot(mmAlbedo, vec3(0.2126, 0.7152, 0.0722));
+          vec3 fresh = mix(min(mmAlbedo * 1.65 + 0.025 * uFaceBare, vec3(0.6)), mmAlbedo * 0.42, smoothstep(0.14, 0.3, la)) * (0.85 + 0.3 * vnoise(vWPos * 55.0));
+          mmAlbedo = mix(mmAlbedo, fresh, mmCut.x * (1.0 - mmCut.z) * 0.85);
+          mmAlbedo = mix(mmAlbedo, mmAlbedo * 0.14, mmCut.y * 0.9);
+          mmAlbedo += vec3(0.07, 0.075, 0.02) * lip * (1.0 - mmCut.z);
+          mmAlbedo = mix(mmAlbedo, vec3(0.035, 0.03, 0.025) * (0.6 + 0.8 * vnoise(vWPos * 70.0)) + vec3(0.05, 0.045, 0.04) * smoothstep(0.55, 0.9, vnoise(vWPos * 31.0)), mmCut.z * 0.9);
+        }
         if (mmFace) {
           // a hidden Radbro has depth, it is not a sticker: the hollows of his eyes, brows and mouth are dark because
           // they are deep, the face is clean bare stone (or pale wood), and his fringe throws its shade down on it
@@ -671,6 +734,8 @@ export function makeMossMaterial(o) {
         float bareWet = wet * (1.0 - mask);
         mmRough = clamp(mix(rough, rough * 0.45, bareWet) * mix(1.0, 0.95 * vParam.w, mask), 0.12, 1.0);
         mmRough = max(mmRough, mask * 0.62);
+        mmRough = mix(mmRough, mmRough * 0.55, mmCut.x * (1.0 - mmCut.z));   // a fresh cut is wet
+        mmRough = mix(mmRough, 1.0, mmCut.z); mmAO *= 1.0 - 0.5 * mmCut.z;     // a scorch is dry char: it takes no shine
         #ifdef MESH_UV
           mmRough = max(mmRough, 0.86 - 0.24 * mask);   // bark soaks rain up: it goes dark, not glossy
           mmAO *= 1.0 - 0.45 * barkCrack;

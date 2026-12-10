@@ -6,7 +6,7 @@
 // the same slot) uses it: the Book and Quill and the signed books open the
 // journal, the hand torch is switched. Everything here is drawn in code; the
 // contents are kept in localStorage. The satchel starts empty.
-import { kept } from './store.js?v=3c50286c';
+import { kept } from './store.js?v=371513c5';
 const KEY = 'moss-maze-satchel-v1';
 export const COLS = 4, ROWS = 7, SLOTS = COLS * ROWS;
 
@@ -26,7 +26,7 @@ export const TABS = ['hands', 'bag', 'stats', 'finds', 'bugs', 'options'];
 const TAB_NAME = { hands: 'In hand', bag: 'Inventory', stats: 'Stats', finds: 'Finds', bugs: 'Bug book', options: 'Options' };
 const TAB_W = Math.floor((PANEL_W - 6) / TABS.length);
 const PAGE = { x: PAD, y: HEAD + TITLE + PAD, w: PANEL_W - PAD * 2, h: PANEL_H - HEAD - TITLE - PAD * 2 };
-// the second look (?ui=2, ui2.js): the same panel in the SmertGlasses' colours, dark glass with green light in its edges
+// the second look (?ui=2, ui2.js): the same panel in the RemiVision's colours, dark glass with green light in its edges
 const LENS = { '#4a3e32': '#0b150e', '#3f352a': '#09120c', '#5a4c3d': '#11211a', '#362d24': '#060d08', '#2d251d': '#050c07', '#352c23': '#08130c',
   '#1a1511': '#000000', '#5e5041': '#2c6b42', '#6a2b22': '#16402a', '#9a4a3a': '#7dffa0', '#241d17': '#08120c', '#3b3028': '#1c3526', '#3d1710': '#0b2516',
   '#120e0b': '#020503', '#d9c6a2': '#c9ffd8', '#6f6052': '#4f8a62', '#15110d': '#000000', '#6b5b49': '#3f8f5a', '#2a221b': '#081a0f', '#3b3127': '#060f09',
@@ -169,7 +169,7 @@ function razorIcon(g) {
   lineOn(g, 17, 15, 20, 12, '#3b4046', 3);
   lineOn(g, 20, 12, 27, 5, '#22262b', 8); lineOn(g, 20, 12, 27, 5, '#aab2ba', 6); lineOn(g, 21, 9, 26, 4, '#e6ecf1', 2); lineOn(g, 23, 14, 28, 9, '#7f8891', 1);
 }
-// the SmertGlasses, seen from the front: clout goggles, thick oval frames in frosted lime, smoke lenses
+// the RemiVision, seen from the front: clout goggles, thick oval frames in frosted lime, smoke lenses
 function glassesIcon(g) {
   const r = rectOn(g);
   const oval = (x, y, col, edge) => {          // one 13 by 12 oval rim with its lens
@@ -219,12 +219,12 @@ export const ITEMS = {
   book: { name: 'Book and Quill', examine: 'A journal with blank pages, and a quill to write in it.' },
   written: { name: (it, book) => { const b = book.state.signed[it.book]; return b ? b.title : 'Written Book'; }, examine: 'A book you wrote and signed. It can be read but not changed.' },
   torch: { name: 'Hand torch', examine: 'An army torch with its head set at an angle. It only helps after dark.' },
-  shroom: { name: 'Magic mushroom', examine: it => `A small pointed cap on a thin stem, gone blue where it was picked. ${(it.n ?? 1) > 1 ? `${it.n} of them. ` : ''}Eaten, it changes how the maze looks for a few minutes.` },
-  cigs: { name: 'Cigawrettes', examine: it => `A soft pack, pale green. ${it.n ?? 20} left.` },
+  shroom: { name: 'Magic mushroom', examine: it => `A small pointed cap on a thin stem, gone blue where it was picked. ${(it.n ?? 1) > 1 ? `${it.n} of them. ` : ''}Eaten, it changes how the maze looks for a few minutes, and which way feels right.` },
+  cigs: { name: 'Cigawrettes', examine: it => `A soft pack, pale green. ${it.n ?? 20} left. Each one, finished, is ground out where he stands, and marks the spot.` },
   device: { name: 'Handheld', examine: 'An MQ-01. It reaches RemiliaNET from in here, somehow.' },
   lighter: { name: 'Lighter', examine: 'A flip-top lighter. It came with the pack.' },
-  glasses: { name: 'SmertGlasses', examine: 'Clout goggles: thick oval frames in frosted lime, smoke lenses, a small green light in one. Worn, they show RemiliaNET\'s chat while you walk.' },
-  razor: { name: 'Barber\'s razor', examine: 'An old Chinese barber\'s razor. Rosewood, brass pins, a maker\'s stamp worn nearly flat.' },
+  glasses: { name: 'RemiVision', examine: 'Clout goggles: thick oval frames in frosted lime, smoke lenses, a small green light in one. Worn, they show RemiliaNET\'s chat while you walk.' },
+  razor: { name: 'Barber\'s razor', examine: 'An old Chinese barber\'s razor. Rosewood, brass pins, a maker\'s stamp worn nearly flat. Drawn across the moss, it leaves a cut that stays.' },
 };
 
 // everything there is to carry (the handheld is his from the start; a written book is of his own making). One he

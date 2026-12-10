@@ -1,41 +1,42 @@
 // RadMoss: Lost in The Moss (the 3D moss maze): boot, the level flow, the landing page and the HUD.
 import * as THREE from '../lib/three.module.js?v=88cddb5c';
-import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=3c50286c';
-import { Player, EYE } from './player.js?v=3c50286c';
-import { Canopy, Body } from './shadow.js?v=3c50286c';
-import { World } from './world.js?v=3c50286c';
-import { makeSky } from './sky.js?v=3c50286c';
-import { Post } from './post.js?v=3c50286c';
-import { Particles } from './particles.js?v=3c50286c';
-import { Ambience } from './audio.js?v=3c50286c';
-import { records, fmtTime } from './score.js?v=3c50286c';
-import { scentOf } from './scent.js?v=3c50286c';
-import { Textures, makeStrandTexture } from './materials.js?v=3c50286c';
-import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=3c50286c';
-import { wind } from './wind.js?v=3c50286c';
-import { Shoots } from './shoots.js?v=3c50286c';
-import { Governor } from './governor.js?v=3c50286c';
-import { Models } from './models.js?v=3c50286c';
-import { updateWhimsy } from './whimsy.js?v=3c50286c';
-import { Book, drawBookIcon } from './book.js?v=3c50286c';
-import { Finds, FINDS, FIND_ORDER } from './finds.js?v=3c50286c';
-import { Satchel } from './satchel.js?v=3c50286c';
-import { Flashlight, TORCH_ANGLE } from './torch.js?v=3c50286c';
-import { Hands, POSES, HOLD, LIGHT, MOTION, SETTLE, LIFE, handFoley } from './hands.js?v=3c50286c';
-import { Handheld, remiliaToken } from './handheld.js?v=3c50286c';
-import { showProfile } from './profile.js?v=3c50286c';
-import { startUi2 } from './ui2.js?v=3c50286c';
-import { pictures, fileName } from './pictures.js?v=3c50286c';
+import { generateMaze, mulberry32, difficulty, WALL } from './maze.js?v=371513c5';
+import { Player, EYE } from './player.js?v=371513c5';
+import { Canopy, Body } from './shadow.js?v=371513c5';
+import { World } from './world.js?v=371513c5';
+import { makeSky } from './sky.js?v=371513c5';
+import { Post } from './post.js?v=371513c5';
+import { Particles } from './particles.js?v=371513c5';
+import { Ambience } from './audio.js?v=371513c5';
+import { records, fmtTime } from './score.js?v=371513c5';
+import { scentOf } from './scent.js?v=371513c5';
+import { Textures, makeStrandTexture } from './materials.js?v=371513c5';
+import { locationFor, rollWeather, neededTextures, LOCATIONS } from './locations.js?v=371513c5';
+import { wind } from './wind.js?v=371513c5';
+import { Shoots } from './shoots.js?v=371513c5';
+import { Governor } from './governor.js?v=371513c5';
+import { Models } from './models.js?v=371513c5';
+import { updateWhimsy } from './whimsy.js?v=371513c5';
+import { Book, drawBookIcon } from './book.js?v=371513c5';
+import { Finds, FINDS, FIND_ORDER } from './finds.js?v=371513c5';
+import { Satchel } from './satchel.js?v=371513c5';
+import { Flashlight, TORCH_ANGLE } from './torch.js?v=371513c5';
+import { Hands, POSES, HOLD, LIGHT, MOTION, SETTLE, LIFE, handFoley } from './hands.js?v=371513c5';
+import { Handheld, remiliaToken } from './handheld.js?v=371513c5';
+import { showProfile } from './profile.js?v=371513c5';
+import { startUi2 } from './ui2.js?v=371513c5';
+import { pictures, fileName } from './pictures.js?v=371513c5';
 import { mountReport } from '../report.js?v=4934f950';
-import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=3c50286c';
-import { Cloud } from './cloud.js?v=3c50286c';
-import { gated, guest, kept, rnSession } from './store.js?v=3c50286c';
-import { Specs } from './specs.js?v=3c50286c';
-import { PERKS, readPerks } from './perks.js?v=3c50286c';
-import { Trip } from './trip.js?v=3c50286c';
-import { GLOVES, gloveOf, glovesHeld, GLOVE_HOLDS } from './gloves.js?v=3c50286c';
-import { Intro } from './intro.js?v=3c50286c';
-import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=3c50286c';
+import { Beetles, SurfaceGrid, beetleOf, beetlePic, beetleGirl, RARITY } from './beetles.js?v=371513c5';
+import { Cloud } from './cloud.js?v=371513c5';
+import { gated, guest, kept, rnSession } from './store.js?v=371513c5';
+import { Specs } from './specs.js?v=371513c5';
+import { PERKS, readPerks } from './perks.js?v=371513c5';
+import { Trip } from './trip.js?v=371513c5';
+import { Marks } from './marks.js?v=371513c5';
+import { GLOVES, gloveOf, glovesHeld, GLOVE_HOLDS } from './gloves.js?v=371513c5';
+import { Intro } from './intro.js?v=371513c5';
+import { Gallery, galleryWallets, galleryList, galleryRoom, seedOf, shortWallet, GALLERY_MAX } from './gallery.js?v=371513c5';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -277,7 +278,7 @@ const satchel = new Satchel($, {
     hands.holding('torch') && { kind: 'torch', name: 'Hand torch', where: 'right hand, lit', verb: 'Switch off' },
     hands.holding('cig') && { kind: 'cigs', name: 'Cigawrette', where: 'lit', verb: 'Put out' },
     hands.knife.out && { kind: 'razor', name: 'Barber\'s razor', where: 'right hand, open', verb: 'Put away' },
-    specs.on && { kind: 'glasses', name: 'SmertGlasses', where: 'on your face', verb: 'Take off' },
+    specs.on && { kind: 'glasses', name: 'RemiVision', where: 'on your face', verb: 'Take off' },
   ].filter(Boolean),
   stats: () => {
     const r = records.get(), fast = r.fastest && r.fastest[state.level];
@@ -365,8 +366,25 @@ hands.knife.onEvent = (name, move) => {
   const hit = focusHit(0, -0.05);
   if (hit && hit.distance < (move === 'heavy' ? 1.5 : 1.25)) { tapped(hit); touched(hit, 0, innerWidth / 2, innerHeight / 2);
     // it has met something: the blade stands still in it for a moment (hitstop), and the picture is hard for a frame
-    hands.knife.stop = move === 'heavy' ? HIT.stopHeavy : HIT.stop; state.impact = Math.max(state.impact || 0, move === 'heavy' ? HIT.frameHeavy : HIT.frame); }
+    hands.knife.stop = move === 'heavy' ? HIT.stopHeavy : HIT.stop; state.impact = Math.max(state.impact || 0, move === 'heavy' ? HIT.frameHeavy : HIT.frame);
+    carve(hit, move === 'heavy'); }
 };
+// a cut that meets moss strips it away (marks.js): a mark that stays, to know the place again by
+const _carveN = new THREE.Vector3(), _carveM = new THREE.Matrix4(), _carveR = new THREE.Vector3();
+function carve(hit, heavy) {
+  if (state.gallery || !state.maze || !hit.face) return false;
+  const mat = Array.isArray(hit.object.material) ? hit.object.material[0] : hit.object.material;
+  if (!mat || !mat.userData || !mat.userData.uniforms || !mat.userData.uniforms.uCutA) return false;      // (only the moss gives way)
+  _carveN.copy(hit.face.normal);
+  if (hit.object.isInstancedMesh && hit.instanceId !== undefined) { hit.object.getMatrixAt(hit.instanceId, _carveM); _carveN.transformDirection(_carveM); }
+  _carveN.transformDirection(hit.object.matrixWorld);
+  _carveR.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  marks.cut(hit.point, _carveN, _carveR, heavy);
+  particles.puff(hit.point.x, hit.point.y, hit.point.z, _carveN.x, _carveN.y, _carveN.z, heavy ? 26 : 16);
+  if (!learnt.carved) { learnt.carved = true; toast('cut into the moss \u00b7 it stays'); }
+  saveWalk();
+  return true;
+}
 // what a blow does to the moment: how long the razor stands still in what it met (seconds), how hard the picture is
 // for that frame (0..1), and how fast that goes (1/seconds). strike: the lighter's wheel after dark
 const HIT = { stop: 0.045, stopHeavy: 0.085, frame: 0.5, frameHeavy: 1, strike: 0.4, fade: 22 };
@@ -421,7 +439,28 @@ function toggleSmoke() {
   }, () => toast('hands full'));
 }
 hands.onStub = () => toast('smoked down to the filter');
-// --- the SmertGlasses (specs.js): V puts them on and takes them off. On, RemiliaNET's chat scrolls up the side of the
+// however a cigarette leaves his hand (smoked down, put out, or put out to free the hand for something else) it is
+// dropped a step ahead and ground into the ground there (marks.js): a scorch in the moss and a butt with its ember
+{ const set0 = hands.set.bind(hands);
+  hands.set = (what, on) => {
+    const had = hands.holding('cig'), lit = had && hands.cig && hands.cig.phase !== 'light';
+    const r = set0(what, on);
+    if (had && !hands.holding('cig')) dropButt(lit);
+    return r;
+  }; }
+function dropButt(lit) {
+  if (!state.maze || state.gallery || !['playing', 'satchel', 'paused', 'book'].includes(state.mode)) return;
+  const c = state.diff.cell, m = state.maze, fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  let x = player.pos.x + fx * 0.45, z = player.pos.z + fz * 0.45;
+  const gx = Math.floor(x / c), gz = Math.floor(z / c);
+  if (!(gx >= 0 && gz >= 0 && gx < m.W && gz < m.H && m.grid[gz * m.W + gx] !== WALL)) { x = player.pos.x; z = player.pos.z; }
+  const depth = waterDepthAt(x, z), wet = depth > 0, y = world.floorY(x, z) + (wet ? depth : 0);      // (in water it floats)
+  marks.butt(x, y, z, player.yaw + 1.2 + Math.random() * 0.8, state.mazeTime, wet, lit);
+  if (lit) ambience.ashTap();
+  if (!learnt.butt) { learnt.butt = true; setTimeout(() => toast(wet ? 'dropped in the water' : 'ground out \u00b7 the butt marks the spot'), 900); }
+  saveWalk();
+}
+// --- the RemiVision (specs.js): V puts them on and takes them off. On, RemiliaNET's chat scrolls up the side of the
 // view while he walks. They need a RemiliaNET sign-in to have anything to show: put on without one, he is asked.
 const specs = new Specs($('#specs'), handheld);
 function toggleSpecs() {
@@ -450,7 +489,7 @@ function checkSpecs() {
   if (satchel.add({ kind: 'glasses' }) < 0) return;
   putAway(t); world.whimsy.specs = null;
   ambience.pickup(); cloud.touch(true);
-  toast(coarse ? 'SmertGlasses' : 'SmertGlasses \u00b7 V to put them on');
+  toast(coarse ? 'RemiVision' : 'RemiVision \u00b7 V to put them on');
 }
 // walking up to the razor on its stump picks it up
 function checkRazor() {
@@ -467,7 +506,7 @@ function checkRazor() {
 // Someone who has already got out of a maze is not told anything.
 const TAUGHT = 'moss-maze-taught-v1';
 const taught = (() => { try { return JSON.parse(localStorage.getItem(TAUGHT) || '{}'); } catch { return {}; } })();
-const learnt = { walked: 0, touched: false, bag: false, hurried: false };
+const learnt = { walked: 0, touched: false, bag: false, hurried: false, carved: false, butt: false };
 const LESSONS = [
   { id: 'walk', text: coarse ? 'left thumb walks \u00b7 drag to look' : 'W A S D to walk \u00b7 mouse to look', when: () => true, done: () => learnt.walked > 3 },
   { id: 'goal', text: 'find the way out', when: () => learnt.walked > 3, done: () => lessonT > 6 },
@@ -531,6 +570,7 @@ function flickLighter() {
 // --- the magic mushroom (trip.js): one grows somewhere in each maze from the second on; walking up to it picks it,
 // and it stays in the satchel until it is eaten
 const trip = new Trip(), FOV0 = camera.fov;
+const marks = new Marks(scene);
 function checkShroom() {
   const t = world.whimsy && world.whimsy.shroom;
   if (!t) return;
@@ -809,8 +849,32 @@ function checkFind() {
   if (to.dot(fwd) > 0.9) foundFind(f);
 }
 
+// --- the way out, as the mushroom shows it. The spores' own map of the maze (scent.js) is followed a few tiles on
+// from where he stands, and that point is the way: turned toward it the trip is euphoric, light pouring from
+// where it leads; turned away it is the way down, red and dark with fire coming up from below. state.way: how
+// nearly he faces it (-1 his back to it, 1 straight at it), eased; state.wayX: where it lies across the picture
+// (-1 the left edge, 1 the right, past them when it is off to the side or behind)
+const _way = [0, 0, 0];
+function wayShown(dt) {
+  const sc = state.scent; if (!sc || !state.maze) { state.way = 0; state.wayX = 0; return; }
+  const c = state.diff.cell;
+  let x = (Math.floor(player.pos.x / c) + 0.5) * c, z = (Math.floor(player.pos.z / c) + 0.5) * c;
+  for (let i = 0; i < 4; i++) { sc.at(x, z, _way); if (!_way[2]) break; x += _way[0] * c; z += _way[1] * c; }
+  let dx = x - player.pos.x, dz = z - player.pos.z, dl = Math.hypot(dx, dz);
+  if (dl < 0.3) { sc.at(player.pos.x, player.pos.z, _way); dx = _way[0]; dz = _way[1]; dl = Math.hypot(dx, dz) || 1; }
+  dx /= dl; dz /= dl;
+  const yaw = player.cyaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const ahead = fx * dx + fz * dz, side = rx * dx + rz * dz;
+  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect;
+  const sx = ahead > 0.05 ? Math.max(-3, Math.min(3, side / ahead / half)) : Math.sign(side || 1) * 3;
+  const k = 1 - Math.exp(-dt * 2.5);
+  state.way = (state.way || 0) + (ahead - (state.way || 0)) * k;
+  state.wayX = (state.wayX || 0) + (sx - (state.wayX || 0)) * Math.min(1, k * 2);
+}
+
 async function newLevel(level, o = {}) {
   state.level = level; state.mazeTime = 0;
+  marks.clear();
   beetles.clear(); world._bugOthers = null;
   const G = state.gallery;      // (null in the maze)
   const loc = state.loc = G ? G.loc : locationFor(level);
@@ -841,12 +905,13 @@ async function newLevel(level, o = {}) {
   const wantCigs = !G && level >= 3 && !satchel.has('cigs') && !!hands.pack;
   const wantSpecs = !G && loc.id === 'williamson' && !satchel.has('glasses');
   const wantRazor = !G && level >= 4 && !satchel.has('razor') && !!hands.razorWorld;      // the barber's razor, from the fourth maze on until it is his
-  const wantShroom = !G && level >= 2;      // a magic mushroom grows somewhere in every maze after the first      // the SmertGlasses wait in the tunnels
+  const wantShroom = !G && level >= 2;      // a magic mushroom grows somewhere in every maze after the first      // the RemiVision wait in the tunnels
   const [scans, pedestal] = await Promise.all([models.loadAll(modelsFor(loc)), wantBook || wantTorch || wantCigs || wantSpecs || wantRazor ? models.load('tree_stump_01') : null, textures.ensure(neededTextures(loc))]);
   world.build(state.maze, state.diff, rng, loc, weather, scans, { wantBook, wantTorch, wantCigs, wantSpecs, wantRazor, wantShroom, cigPack: hands.pack, cigLighter: hands.lighterWorld, razor: hands.razorWorld, pedestal });
   // the pile of the moss is drawn after everything solid, so a layer of it that is behind a nearer wall costs nothing
   world.group.traverse(o => { const m = o.material; if (m && m.customProgramCacheKey && String(m.customProgramCacheKey()).startsWith('moss-fuzz')) o.renderOrder = 1; });
-  particles.setFlow(G ? null : scentOf(state.maze, state.diff.cell));      // the spores drift toward the way out
+  state.scent = G ? null : scentOf(state.maze, state.diff.cell);
+  particles.setFlow(state.scent);      // the spores drift toward the way out
   beetles.clear(); world._bugOthers = null;      // (again: nothing from the old place's walls)
   // the leaves overhead cast the flecks now, so the materials stop painting them; under cloud the shadows go soft
   canopy.setPlace(loc);
@@ -970,7 +1035,7 @@ const WALK_KEY = 'moss-maze-walk-v1';
 function readWalk() { try { const w = JSON.parse(kept.getItem(WALK_KEY) || 'null'); return w && w.level >= 1 && Number.isFinite(w.seed) ? w : null; } catch { return null; } }
 function saveWalk(now) {
   if (!state.walking || state.gallery || state.replay || !state.maze) return;
-  const w = { t: Date.now(), level: state.level, seed: state.seed, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yaw: +player.yaw.toFixed(3), mazeTime: Math.round(state.mazeTime), runTime: Math.round(state.runTime) };
+  const w = { t: Date.now(), level: state.level, seed: state.seed, x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yaw: +player.yaw.toFixed(3), mazeTime: Math.round(state.mazeTime), runTime: Math.round(state.runTime), marks: marks.toJSON() };
   try { kept.setItem(WALK_KEY, JSON.stringify(w)); } catch { /* storage blocked */ }
   if (now) cloud.touch(true);
 }
@@ -988,6 +1053,7 @@ async function continueWalk() {
     const open = Number.isFinite(w.x) && Number.isFinite(w.z) && gx >= 0 && gz >= 0 && gx < m.W && gz < m.H && m.grid[gz * m.W + gx] !== WALL && !(gx === m.exit.x && gz === m.exit.y);
     if (open && !player.obstacles.some(([ox, oz, r]) => Math.hypot(w.x - ox, w.z - oz) < r + 0.25)) { player.pos.x = w.x; player.pos.z = w.z; if (Number.isFinite(w.yaw)) player.yaw = player.cyaw = w.yaw; }
     state.mazeTime = w.mazeTime || 0; state.runTime = w.runTime || 0; state.walking = true;
+    marks.restore(w.marks);
     menuSay('');
     begin();
     try { if (sessionStorage.getItem('maze-specs')) { sessionStorage.removeItem('maze-specs'); if (satchel.has('glasses') && !specs.on) toggleSpecs(); } } catch { /* private mode */ }
@@ -1490,9 +1556,14 @@ function frame() {
   state.impact = (state.impact || 0) * Math.exp(-dt * HIT.fade); if (state.impact < 0.01) state.impact = 0;
   // the mushroom: its strength to the picture and the sound; the lens opens and closes and the head sways a little
   if (trip.on && state.mode === 'landing') trip.stop();
-  { const tk = trip.update(playing || state.mode === 'found' ? dt : 0); post.trip = tk; post.tripT = trip.clock; ambience.setTrip(tk);
+  { const tk = trip.update(playing || state.mode === 'found' ? dt : 0); post.trip = tk; post.tripT = trip.clock;
+    if (tk > 0) wayShown(dt); else { state.way = 0; state.wayX = 0; }
+    post.way = state.way || 0; post.wayX = state.wayX || 0;
+    ambience.setTrip(tk, state.way || 0);
     const fov = FOV0 + tk * 5 * Math.sin(trip.clock * 0.47); if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (tk > 0 || camera.rotation.z) camera.rotation.z = tk > 0 && playing ? tk * 0.04 * Math.sin(trip.clock * 0.37) : 0; }
+
+  marks.update(state.mazeTime);
 
   // the on-screen stick: only the knob, under the thumb while it is down, fading away when it lifts
   if (playing && settings.controls && coarse) {
@@ -1521,4 +1592,4 @@ cloud.start().finally(() => checkPerks());
 frame();
 
 // debug handle
-window.MM = { get intro() { return intro; }, playIntro, wakeUp, lids, Intro, looksGreen, trip, eatShroom, flickLighter, checkShroom, frame, state, player, world, scene, renderer, newLevel, setMode, post, quality, particles, sun, hemi, shoots, governor, textures, models, book, finds, ambience, tapped, foundFind, openBook, satchel, openSatchel, torch, toggleTorch, canopy, body, hands, handheld, toggleSmoke, toggleDevice, toggleRazor, POSES, HOLD, LIGHT, MOTION, SETTLE, LIFE, snap, cameraShot, cloud, gallery, enterGallery, beetles, showBug, caughtBug, specs, toggleSpecs, perks, checkPerks, continueWalk, replay, saveWalk, readWalk, nextGloves, GLOVES, settings, doors, guest };
+window.MM = { get intro() { return intro; }, playIntro, wakeUp, lids, Intro, looksGreen, trip, eatShroom, marks, carve, dropButt, wayShown, flickLighter, checkShroom, frame, state, player, world, scene, renderer, newLevel, setMode, post, quality, particles, sun, hemi, shoots, governor, textures, models, book, finds, ambience, tapped, foundFind, openBook, satchel, openSatchel, torch, toggleTorch, canopy, body, hands, handheld, toggleSmoke, toggleDevice, toggleRazor, POSES, HOLD, LIGHT, MOTION, SETTLE, LIFE, snap, cameraShot, cloud, gallery, enterGallery, beetles, showBug, caughtBug, specs, toggleSpecs, perks, checkPerks, continueWalk, replay, saveWalk, readWalk, nextGloves, GLOVES, settings, doors, guest };

@@ -1,4 +1,4 @@
-// The SmertGlasses: found on a stump in the Williamson Tunnels, worn on the face. While they are on, RemiliaNET's
+// The RemiVision: found on a stump in the Williamson Tunnels, worn on the face. While they are on, RemiliaNET's
 // global chat scrolls up one side of the view as he walks, hands free: nothing is held, nothing has to be taken out.
 // The feed itself is the handheld's (handheld.js reads the chat; `live` keeps it reading while the device is away);
 // this is only the lens: a rim round the view and the lines rising in it.
@@ -38,7 +38,7 @@ export class Specs {
     if (status === this.status) return;
     this.status = status;
     const w = WHY[status];
-    this.head.textContent = w ? `SMERT · ${w[0].toUpperCase()}` : 'SMERT · GLOBAL CHAT';
+    this.head.textContent = w ? `REMIVISION · ${w[0].toUpperCase()}` : 'REMIVISION · GLOBAL CHAT';
     this.note.textContent = w ? w[1] : '';
   }
   // the chat as it stands now (oldest first): what has not been shown yet joins the line
